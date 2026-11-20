@@ -7,9 +7,12 @@ Run from engine/ with the main checkout's uv environment and this worktree's cod
       BIRDCM_MODEL_DIR=$HOME/Library/Caches/BirdCM/models \\
       uv run -q --project /Users/outman/workspace/personal/bird/BirdCM/engine --frozen python"
   cd $WT/engine
-  $PY bench/models_bench.py speed [--n-photos 96] [--models detector,tower,aesthetic,load] [--repeat 3]
+  $PY bench/models_bench.py speed [--n-photos 96] [--models detector,tower,aesthetic,load] [--repeat 3] [--frame 2048]
       One process: the first n bird photos of set A spread evenly, decoded once into memory (decode.decode, as the
-      pipeline). PERF load = Engine(...) construction (imports of transformers / open_clip inside it, as bench/perf.py
+      pipeline). --frame N: SYNTHETIC frames for timing only: each decoded frame smaller than N is enlarged to long edge
+      N with decode._fit's filter and rounding (BILINEAR; _fit itself only shrinks). A's photos are ~500 px long edge,
+      the product's frames 2048, so CPU-side work (PIL, crops) is under-counted without it; these are not native 2048
+      photos (no extra detail), so use them for time only. PERF load = Engine(...) construction (imports of transformers / open_clip inside it, as bench/perf.py
       e2e's model_load_s). Then per stage one warm-up batch and --repeat timed passes over everything (synchronised):
       detector batch 8 (the engine's precision), tower batch 32 on the real crops of these photos (crop_rect + pad_crop
       of the detector's boxes, at most 5 a photo, no location prior, trimmed to a multiple of 32), aesthetic batch 32
@@ -363,12 +366,15 @@ def speed(a) -> None:
         birds = [r["path"] for r in csv.DictReader(f) if r["kind"] == "bird"]
     files = [str(photos / birds[i].removeprefix("photos/")) for i in np.linspace(0, len(birds) - 1, a.n_photos).astype(int)]
     frames = [decode.decode(_job(p, "embedded", Path("/nonexistent")) | {"thumb": None, "preview": None})["frame"] for p in files]
+    if a.frame:
+        frames = [enlarge(f, a.frame) for f in frames]
     t = time.perf_counter()
     e = Engine(workers=1)
     load = time.perf_counter() - t
     sync = e._sync
     print(f"INFO device {e.device} detector {e.detector.dtype} tower {e.tower.dtype} torch {torch.__version__} "
-          f"macOS {platform.mac_ver()[0]} photos {len(frames)} loadavg {os.getloadavg()}", flush=True)
+          f"macOS {platform.mac_ver()[0]} photos {len(frames)} frame {a.frame or 'as decoded'} (long edge median "
+          f"{int(np.median([max(f.shape[:2]) for f in frames]))}) loadavg {os.getloadavg()}", flush=True)
 
     def timed(name: str, fn, xs: list, bs: int, unit: str) -> list:
         fn(xs[:bs])                                       # warm-up at the timed batch shape
@@ -401,6 +407,14 @@ def speed(a) -> None:
           f"{sum(f.nbytes for f in frames) / 1e9:.2f} GB) loadavg {os.getloadavg()}", flush=True)
 
 
+def enlarge(frame: np.ndarray, edge: int) -> np.ndarray:
+    """A frame enlarged to long edge `edge` (unchanged when already that long): decode._fit's rounding and filter."""
+    from PIL import Image
+    h, w = frame.shape[:2]
+    k = edge / max(w, h)
+    return frame if k <= 1 else np.array(Image.fromarray(frame).resize((round(w * k), round(h * k)), Image.Resampling.BILINEAR))
+
+
 # ---- self-test ------------------------------------------------------------------------------------------------------
 
 def selftest() -> None:
@@ -430,6 +444,8 @@ def selftest() -> None:
     ok = flags({**rej, "truth": "X yy", "rejected": False}, {"X yy": "X y"})
     assert ok["confirmed_right_canon"] and ok["top1_canon"] and not ok["top1"] and not ok["confirmed_right"] and not ok["gate_rejected"]
     assert flags({"kind": "mammal", "rejected": None}, {}) == {"mammal_kept": False}                 # failed is not kept
+    f = np.zeros((375, 500, 3), np.uint8)
+    assert enlarge(f, 2048).shape == (1536, 2048, 3) and enlarge(f, 500) is f and enlarge(f.transpose(1, 0, 2), 2048).shape == (2048, 1536, 3)
     print("selftest ok")
 
 
@@ -452,6 +468,7 @@ def main() -> None:
     ap.add_argument("--n-photos", type=int, default=96)
     ap.add_argument("--models", default="detector,tower,aesthetic,load")
     ap.add_argument("--repeat", type=int, default=3)
+    ap.add_argument("--frame", type=int, help="speed: enlarge the frames to this long edge (synthetic, timing only)")
     a = ap.parse_args()
     if a.cmd == "speed":
         return speed(a)
