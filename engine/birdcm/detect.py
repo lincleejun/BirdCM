@@ -7,6 +7,8 @@ Owlv2Processor in tests/test_models_smoke.py.
 """
 from __future__ import annotations
 
+import os
+
 import numpy as np
 import torch
 from safetensors.torch import load_file
@@ -17,6 +19,27 @@ SIDE = 960
 MEAN, STD = (0.48145466, 0.4578275, 0.40821073), (0.26862954, 0.26130258, 0.27577711)
 PROMPT_IDS = [49406, 320, 3329, 49407] + [0] * 12          # CLIP tokens of "a bird", padded to 16
 FLOOR, SECOND, SECOND_TOP, SAME = 0.3, 0.1, 3, 0.5          # gardener's bird vocabulary floor and its second pass
+GRID = SIDE // 16                                           # 60 x 60 patches
+# Experiment E010 (off unless BIRDCM_DET_CROP=1): drop the patch rows / columns that are only the grey padding. The
+# image sits top / left of the padded square, so a landscape keeps its first r rows, a portrait its first c columns,
+# r = ceil(60 * short / long) rounded up to a tier; position encodings and box_bias are the 60 x 60 tables' own rows
+# for the kept patches (no interpolation), so boxes stay in padded-square coordinates. Changes the output (the grey
+# tokens took part in attention): read into the fingerprint.
+CROP = os.environ.get("BIRDCM_DET_CROP") == "1"
+TIERS = (40, 45, 50, 55, 60)
+
+
+def grid(h: int, w: int) -> tuple[int, int]:
+    """(rows, columns) of patches kept for an h x w frame."""
+    short, long_ = min(h, w), max(h, w)
+    need = -(-GRID * short // long_)                        # integer ceil
+    t = next(t for t in TIERS if t >= need)
+    return (t, GRID) if w > h else (GRID, t) if h > w else (GRID, GRID)
+
+
+def kept(r: int, c: int, device=None) -> torch.Tensor:
+    """Indices (row-major, as the patch embedding flattens) of the top-left r x c patches of the 60 x 60 grid."""
+    return torch.arange(GRID * GRID, device=device).view(GRID, GRID)[:r, :c].flatten()
 
 
 def unpack(raw: dict, dtype: torch.dtype = torch.float32) -> dict:
@@ -75,10 +98,13 @@ class Detector:
         if not frames:
             return []
         b = len(frames)
-        out = self.model(input_ids=self.ids.expand(b, -1), attention_mask=self.mask.expand(b, -1),
-                         pixel_values=self.prepare(frames))
-        scores = torch.sigmoid(out.logits.float()[..., 0]).cpu().numpy()        # (b, patches)
-        boxes = out.pred_boxes.float().cpu().numpy()                             # cx, cy, w, h in the padded square
+        if CROP:
+            scores, boxes = self._cropped(frames)
+        else:
+            out = self.model(input_ids=self.ids.expand(b, -1), attention_mask=self.mask.expand(b, -1),
+                             pixel_values=self.prepare(frames))
+            scores = torch.sigmoid(out.logits.float()[..., 0]).cpu().numpy()    # (b, patches)
+            boxes = out.pred_boxes.float().cpu().numpy()                         # cx, cy, w, h in the padded square
         result = []
         for f, sc, bx in zip(frames, scores, boxes):
             h, w = f.shape[:2]
@@ -95,3 +121,39 @@ class Detector:
                     found.append((float(sc[i]), (x0, y0, x1, y1)))
             result.append(dedupe(found, SAME))
         return result
+
+    def _cropped(self, frames: list[np.ndarray]) -> tuple[list, list]:
+        """BIRDCM_DET_CROP: per frame (sigmoid scores, boxes) over its kept patches. Frames are run in groups of one
+        grid (never padded to a batch partner's), returned in input order."""
+        x = self.prepare(frames)
+        groups: dict[tuple[int, int], list[int]] = {}
+        for i, f in enumerate(frames):
+            groups.setdefault(grid(*f.shape[:2]), []).append(i)
+        scores, boxes = [None] * len(frames), [None] * len(frames)
+        for (r, c), idx in groups.items():
+            lg, bx = self.forward_grid(x[idx, :, :16 * r, :16 * c], r, c)
+            sc, bx = torch.sigmoid(lg.float()).cpu().numpy(), bx.float().cpu().numpy()
+            for k, i in enumerate(idx):
+                scores[i], boxes[i] = sc[k], bx[k]
+        return scores, boxes
+
+    def forward_grid(self, x: torch.Tensor, r: int, c: int) -> tuple[torch.Tensor, torch.Tensor]:
+        """Owlv2ForObjectDetection's text-query forward (transformers' image_text_embedder, class_predictor,
+        box_predictor) on an r x c patch grid cut from the top-left of the 60 x 60 one: (logits (n, r*c), boxes
+        (n, r*c, 4)). With r = c = 60 it is the library's own computation."""
+        m, n = self.model, len(x)
+        v = m.owlv2.vision_model
+        e = v.embeddings
+        k = kept(r, c, x.device)
+        tok = e.patch_embedding(x.to(e.patch_embedding.weight.dtype)).flatten(2).transpose(1, 2)
+        tok = torch.cat([e.class_embedding.expand(n, 1, -1), tok], dim=1)
+        tok = tok + e.position_embedding(torch.cat([k.new_zeros(1), k + 1]))[None]
+        h = v.encoder(inputs_embeds=v.pre_layernorm(tok)).last_hidden_state
+        h = v.post_layernorm(h)
+        feats = m.layer_norm(h[:, 1:, :] * torch.broadcast_to(h[:, :1, :], h[:, 1:].shape))
+        ids, mask = self.ids.expand(n, -1), self.mask.expand(n, -1)
+        q = m.owlv2.text_projection(m.owlv2.text_model(input_ids=ids, attention_mask=mask).pooler_output)
+        q = (q / torch.linalg.norm(q, ord=2, dim=-1, keepdim=True)).reshape(n, 1, -1)
+        logits, _ = m.class_predictor(feats, q, (ids[:, None, 0] > 0))
+        boxes = m.sigmoid(m.box_head(feats) + m.box_bias[k])
+        return logits[..., 0], boxes

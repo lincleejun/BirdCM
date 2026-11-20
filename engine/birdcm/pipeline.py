@@ -55,7 +55,7 @@ def fingerprint(region, model_digest: str | None = None, data: str | None = None
     stored result is reused only when this and the file's (size, mtime) match. An Engine passes the digest of the
     manifest it actually loaded (Engine.fingerprint)."""
     from birdcm import detect, tower
-    cfg = {**SETTINGS, "det": [detect.FLOOR, detect.SECOND, detect.SECOND_TOP],
+    cfg = {**SETTINGS, "det": [detect.FLOOR, detect.SECOND, detect.SECOND_TOP] + ([list(detect.TIERS)] if detect.CROP else []),
            "level": [tower.SPECIES_P, tower.SPECIES_MARGIN, tower.GENUS_P]}
     data = data or hashlib.sha256(b"".join(f.read_bytes() for f in (geo.REGIONS, geo.COUNTRIES, geo.INDEX, geo.GRID_FILE, geo.BOUNDARIES))).hexdigest()[:16]
     from birdcm import rarity
