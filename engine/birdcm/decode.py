@@ -19,6 +19,8 @@ from pathlib import Path
 import numpy as np
 from PIL import Image, ImageOps
 
+from birdcm.geometry import SIZE, square
+
 RAW_EXT = {".arw", ".dng"}
 SCAN_EXT = RAW_EXT | {".jpg", ".jpeg"}
 FRAME = 2048            # detection / crop frame, long edge
@@ -156,9 +158,18 @@ def load_upright(path: Path, mode: str = "embedded") -> tuple[Image.Image, int, 
     return Image.fromarray(px), w, h, orientation, mode       # LibRaw already rotated the pixels
 
 
+def aesthetic_input(frame: np.ndarray, squash: bool) -> np.ndarray:
+    """The aesthetic head's 224 x 224 x 3 uint8 input from a frame: the whole frame squashed (the head file's frame == 1)
+    or square() (shortest side 224, centre crop). Tower.aesthetic does this for a frame it is given; the decode workers
+    do it ahead so the model thread does not."""
+    im = Image.fromarray(frame)
+    return np.asarray(im.resize((SIZE, SIZE), Image.Resampling.BICUBIC) if squash else square(im))
+
+
 def decode(job: dict) -> dict:
     """Worker entry. job: path, size, mtime_ns (the signature listed at scan time), thumb, preview (cache paths
-    to write), mode. Returns the 2048 frame as an array plus sizes and timings; never the full-size pixels."""
+    to write), mode, aesthetic (the aesthetic head's frame flag, or absent / None without the head). Returns the 2048
+    frame as an array plus sizes and timings, and the aesthetic input made from it (or None); never the full-size pixels."""
     path = Path(job["path"])
     t0 = time.perf_counter()
     try:
@@ -179,8 +190,16 @@ def decode(job: dict) -> dict:
             tmp.replace(out)
     gray = np.asarray(im.convert("L")) if job.get("gray") else None      # detail-resolution grey for head sharpness
     t2 = time.perf_counter()
-    return {"frame": np.array(frame), "gray": gray, "width": w, "height": h, "orientation": orientation, "source": source,
-            "t_decode": t1 - t0, "t_save": t2 - t1, "pid": os.getpid()}
+    arr = np.array(frame)
+    t3 = time.perf_counter()
+    aes = None
+    if job.get("aesthetic") is not None:
+        try:
+            aes = aesthetic_input(arr, job["aesthetic"] == 1)
+        except Exception:  # noqa: BLE001 - never fails the photo: Tower.aesthetic makes it from the frame (and fails alone there)
+            aes = None
+    return {"frame": arr, "gray": gray, "width": w, "height": h, "orientation": orientation, "source": source,
+            "aesthetic": aes, "t_decode": t1 - t0, "t_save": t2 - t1, "t_aesthetic": time.perf_counter() - t3, "pid": os.getpid()}
 
 
 # ---- shooting info ---------------------------------------------------------------------------------------------
