@@ -124,7 +124,8 @@ class Tower:
     @torch.no_grad()
     def aesthetic(self, frames: list[np.ndarray]) -> list[float | None]:
         """Whole-photo aesthetic score, 0-1 (EVA general score / 10): a second tower pass over the whole frame, mean of the
-        block-15 patch tokens, the linear head of aesthetic.safetensors. None without the head file."""
+        block-15 patch tokens, the linear head of aesthetic.safetensors. None without the head file. The pass stops after
+        block 15 (nothing later feeds the score); the shared tower is not cut, the identification pass still runs all 32."""
         if self.aes is None or not frames:
             return [None] * len(frames)
         h = self.aes
@@ -132,8 +133,9 @@ class Tower:
         ims = [Image.fromarray(f).resize((SIZE, SIZE), Image.Resampling.BICUBIC) if squash else square(Image.fromarray(f))
                for f in frames]
         x = torch.from_numpy(np.stack([np.asarray(im, np.float32) / 255 for im in ims])).permute(0, 3, 1, 2).to(self.device)
-        self.model(((x - self.mean) / self.std).to(self.dtype))
-        t = self.got["t"][:, 1:].float().mean(1)                                   # (b, 1280)
+        t = self.model.forward_intermediates(((x - self.mean) / self.std).to(self.dtype), indices=[LAYER], stop_early=True,
+                                             normalize_intermediates=False, intermediates_only=True, output_fmt="NLC")
+        t = t["image_intermediates"][0].float().mean(1)                           # (b, 1280); class token already dropped
         y = ((t - h["mean"]) / h["std"]) @ h["weight"] + h["bias"]
         y = ((y - h["lo"]) / (h["hi"] - h["lo"])).clamp(0, 1)
         return [round(float(v), 4) for v in y.reshape(-1)]
