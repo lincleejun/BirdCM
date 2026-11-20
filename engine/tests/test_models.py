@@ -66,3 +66,32 @@ bytes = 12
     assert sorted(p.name for p in dest.iterdir()) == ["good.bin"]          # no bad file, no .part left
     st = models.status()
     assert not st["ready"] and st["missing"] == ["bad.bin"]
+
+
+def test_det_crop_grid_and_grouping(monkeypatch):
+    """E010 BIRDCM_DET_CROP: kept patch grid per frame shape; frames run in one group per grid and returned in input
+    order (no model: forward_grid is replaced by one that answers with its grid); the switch is in the fingerprint."""
+    import numpy as np
+    import torch
+    from birdcm import detect, pipeline
+    assert detect.grid(333, 500) == (40, 60) and detect.grid(375, 500) == (45, 60)      # ceil(39.96), ceil(45)
+    assert detect.grid(500, 281) == (60, 40) and detect.grid(500, 500) == (60, 60)
+    assert detect.grid(100, 1000) == (40, 60) and detect.grid(401, 500) == (50, 60)     # floor tier; 48.12 -> 50
+    assert detect.grid(500, 499) == (60, 60)                                           # ceil 59.88 -> 60
+    d = object.__new__(detect.Detector)
+    d.prepare = lambda frames: torch.zeros(len(frames), 3, 960, 960)
+    seen = []
+
+    def fake(x, r, c):
+        seen.append((len(x), r, c))
+        return torch.full((len(x), r * c), float(r * 100 + c)), torch.zeros(len(x), r * c, 4)
+    d.forward_grid = fake
+    shapes = [(333, 500), (500, 281), (333, 500), (500, 500), (500, 281)]
+    sc, _ = d._cropped([np.zeros((h, w, 3), np.uint8) for h, w in shapes])
+    assert sorted(seen) == [(1, 60, 60), (2, 40, 60), (2, 60, 40)]
+    want = [torch.sigmoid(torch.tensor(float(detect.grid(*s)[0] * 100 + detect.grid(*s)[1]))).item() for s in shapes]
+    assert [float(s[0]) for s in sc] == want and [len(s) for s in sc] == [r * c for r, c in map(lambda s: detect.grid(*s), shapes)]
+    monkeypatch.setattr(detect, "CROP", False)
+    off = pipeline.fingerprint(None)
+    monkeypatch.setattr(detect, "CROP", True)
+    assert pipeline.fingerprint(None) != off
