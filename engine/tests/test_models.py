@@ -69,7 +69,7 @@ bytes = 12
 
 
 def test_det_crop_grid_and_grouping(monkeypatch):
-    """E010 BIRDCM_DET_CROP: kept patch grid per frame shape; frames run in one group per grid and returned in input
+    """E010 BIRDCM_DET_CROP: kept patch grid per frame shape and its indices; frames run in one group per grid and returned in input
     order (no model: forward_grid is replaced by one that answers with its grid); the switch is in the fingerprint."""
     import numpy as np
     import torch
@@ -78,6 +78,8 @@ def test_det_crop_grid_and_grouping(monkeypatch):
     assert detect.grid(500, 281) == (60, 40) and detect.grid(500, 500) == (60, 60)
     assert detect.grid(100, 1000) == (40, 60) and detect.grid(401, 500) == (50, 60)     # floor tier; 48.12 -> 50
     assert detect.grid(500, 499) == (60, 60)                                           # ceil 59.88 -> 60
+    assert detect.kept(60, 40)[38:42].tolist() == [38, 39, 60, 61] and len(detect.kept(60, 40)) == 2400   # portrait: per row
+    assert detect.kept(45, 60).tolist() == list(range(2700)) and detect.kept(60, 60).tolist() == list(range(3600))
     d = object.__new__(detect.Detector)
     d.prepare = lambda frames: torch.zeros(len(frames), 3, 960, 960)
     seen = []

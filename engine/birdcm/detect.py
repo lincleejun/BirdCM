@@ -37,6 +37,11 @@ def grid(h: int, w: int) -> tuple[int, int]:
     return (t, GRID) if w > h else (GRID, t) if h > w else (GRID, GRID)
 
 
+def kept(r: int, c: int, device=None) -> torch.Tensor:
+    """Indices (row-major, as the patch embedding flattens) of the top-left r x c patches of the 60 x 60 grid."""
+    return torch.arange(GRID * GRID, device=device).view(GRID, GRID)[:r, :c].flatten()
+
+
 def unpack(raw: dict, dtype: torch.dtype = torch.float32) -> dict:
     """int8 file -> state dict in `dtype` (KEY.q8 * KEY.s8 per row; other floats cast, the rest as stored). The file's
     scales are float16, so int8 x scale is exact in float32 and unpacking straight into float16 rounds once, the same
@@ -139,7 +144,7 @@ class Detector:
         m, n = self.model, len(x)
         v = m.owlv2.vision_model
         e = v.embeddings
-        k = torch.arange(GRID * GRID, device=x.device).view(GRID, GRID)[:r, :c].flatten()   # kept patch indices
+        k = kept(r, c, x.device)
         tok = e.patch_embedding(x.to(e.patch_embedding.weight.dtype)).flatten(2).transpose(1, 2)
         tok = torch.cat([e.class_embedding.expand(n, 1, -1), tok], dim=1)
         tok = tok + e.position_embedding(torch.cat([k.new_zeros(1), k + 1]))[None]
