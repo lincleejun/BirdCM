@@ -16,7 +16,8 @@ Run from engine/ with the main checkout's uv environment and this worktree's cod
       e2e's model_load_s). Then per stage one warm-up batch and --repeat timed passes over everything (synchronised):
       detector batch 8 (the engine's precision), tower batch 32 on the real crops of these photos (crop_rect + pad_crop
       of the detector's boxes, at most 5 a photo, no location prior, trimmed to a multiple of 32), aesthetic batch 32
-      on the whole frames. Prints `PERF detector batch8 <ms> ms` (per photo), `PERF tower batch32 <ms> ms` (per crop),
+      on what the pipeline passes it (the whole frames; or, when decode.aesthetic_input exists, the 224 inputs the
+      decode workers make, prepared outside the timing). Prints `PERF detector batch8 <ms> ms` (per photo), `PERF tower batch32 <ms> ms` (per crop),
       `PERF aesthetic batch32 <ms> ms` (per photo), `PERF load <s> s`: medians of the passes (explore-loop
       tools/measure.py reads them); INFO lines: pass range, peak RSS / MPS (bench/perf.py Peak; includes the frames
       held in memory), device, precision, torch version, load average.
@@ -398,7 +399,16 @@ def speed(a) -> None:
         crops = (crops * (e.tower_batch // max(1, len(crops)) + 1))[:max(e.tower_batch, len(crops) // e.tower_batch * e.tower_batch)]
         timed("tower", e.tower, crops, e.tower_batch, "crops")
     if "aesthetic" in want:
-        timed("aesthetic", e.tower.aesthetic, frames, e.tower_batch, "photos")
+        prep, h = getattr(decode, "aesthetic_input", None), e.tower.aes
+        xs = frames
+        if prep and h is not None:                        # E009 on: the decode workers make the 224 input, as here
+            t = time.perf_counter()
+            xs = [prep(f, int(h["frame"]) == 1) for f in frames]
+            print(f"INFO aesthetic timed on 224 inputs made outside the timing (decode workers' share: "
+                  f"{1000 * (time.perf_counter() - t) / len(frames):.3f} ms/photo, one pass)", flush=True)
+        else:
+            print("INFO aesthetic timed on whole frames (PIL resize inside the timing)", flush=True)
+        timed("aesthetic", e.tower.aesthetic, xs, e.tower_batch, "photos")
     if "load" in want:
         print(f"PERF load {load:.3f} s", flush=True)
     e.close()

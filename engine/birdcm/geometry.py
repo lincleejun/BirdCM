@@ -59,6 +59,15 @@ def pad_crop(im, rect):
     return canvas
 
 
+def square(im):
+    """Shortest side to 224, centre crop (the teacher's framing; square_map is its coordinate map). PIL in, PIL out."""
+    from PIL import Image
+    k = SIZE / min(im.size)
+    w, h = round(im.width * k), round(im.height * k)
+    left, top = (w - SIZE) // 2, (h - SIZE) // 2
+    return im.resize((w, h), Image.Resampling.BICUBIC).crop((left, top, left + SIZE, top + SIZE))
+
+
 def square_map(crop: tuple[int, int, int, int]) -> tuple[float, int, int]:
     """How square() turns a crop into the 224 input: scale k (shortest side -> 224), then centre-crop offsets
     (left, top) in the scaled crop. A crop clipped by a small frame is not square: its long side loses the
