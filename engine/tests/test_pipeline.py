@@ -149,3 +149,42 @@ def test_clear_gate_rejects_and_forced_box_bypasses(tmp_path):
     fut2.set_result({})
     _, r, _ = next(e._gpu([({"id": 1, "path": "/x/1", "size": 1, "mtime_ns": 1, "boxes": [[0, 0, 1, 1]]}, d)], {"/x/1": fut2}, None))
     assert not r["rejected"] and r["subject"] == 0 and r["boxes"][0]["score"] == 1.0
+
+
+def test_malformed_aesthetic_head_makes_no_input_and_does_not_fail_the_scan(tmp_path, monkeypatch):
+    """A head file without a usable `frame`: the decode job asks for no input (None) and the scan runs; the aesthetic
+    step alone fails later, in Tower.aesthetic under per_item, as before E009."""
+    import numpy as np
+    monkeypatch.setenv("BIRDCM_CACHE_DIR", str(tmp_path))
+    e = fake_engine()
+    try:
+        for aes, want in (({"weight": np.zeros(3)}, None), ({"frame": "x"}, None), (None, None), ({"frame": np.array(1)}, 1)):
+            e.tower.aes = aes
+            assert e._aes_frame() == want
+        e.tower.aes = {"weight": np.zeros(3)}
+        out = list(e.run(items(["ok0", "ok1"])))
+        assert [err for _, _, err in out] == [None, None]
+    finally:
+        e.close()
+
+
+def test_aesthetic_takes_only_rgb_uint8_224_as_made():
+    """Tower.aesthetic uses a 224 x 224 x 3 uint8 item as the input; any other array (float, uint16, one channel) goes
+    through aesthetic_input (where PIL refuses it, as before E009)."""
+    import numpy as np
+    import pytest
+    import torch
+    from birdcm import tower as tower_mod
+    tw = tower_mod.Tower.__new__(tower_mod.Tower)
+    tw.aes, tw.device, tw.dtype = {"frame": torch.tensor(0)}, "cpu", torch.float32
+    tw.mean = tw.std = torch.ones(1, 3, 1, 1)
+
+    class Model:
+        def forward_intermediates(self, *a, **k):
+            raise LookupError("model reached")
+    tw.model = Model()
+    with pytest.raises(LookupError):                     # made input: straight to the model
+        tw.aesthetic([np.full((224, 224, 3), 128, np.uint8)])
+    for bad in (np.full((224, 224, 3), 128, np.float32), np.full((224, 224, 3), 128, np.uint16), np.full((224, 224, 1), 128, np.uint8)):
+        with pytest.raises(TypeError):                   # Image.fromarray refuses it, as the old code did
+            tw.aesthetic([bad])

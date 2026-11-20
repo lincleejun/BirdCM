@@ -267,8 +267,10 @@ class Engine:
     def _aes_frame(self) -> int | None:
         """The aesthetic head's frame flag for the decode workers (they make its input and must not import torch); None
         without the head: no input made."""
-        h = getattr(self.tower, "aes", None)
-        return None if h is None else int(h["frame"])
+        try:
+            return int(self.tower.aes["frame"])
+        except Exception:  # noqa: BLE001 - no head, or a malformed one: no input made; Tower.aesthetic fails alone, as before
+            return None
 
     def _read_exif(self, paths: list[str]) -> dict[str, dict]:
         t = time.perf_counter()

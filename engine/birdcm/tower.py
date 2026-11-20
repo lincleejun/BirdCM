@@ -121,12 +121,12 @@ class Tower:
         block-15 patch tokens, the linear head of aesthetic.safetensors. None without the head file. The pass stops after
         block 15 (nothing later feeds the score); the shared tower is not cut, the identification pass still runs all 32.
         An item may be the frame or its 224 x 224 input already made (decode.aesthetic_input, in the decode workers);
-        a 224 x 224 item is taken as the input (a frame that small comes out of those PIL calls unchanged)."""
+        a 224 x 224 x 3 uint8 item is taken as the input (a frame like that comes out of those PIL calls unchanged)."""
         if self.aes is None or not frames:
             return [None] * len(frames)
         h = self.aes
         squash = int(h["frame"]) == 1
-        ims = [f if f.shape[:2] == (SIZE, SIZE) else aesthetic_input(f, squash) for f in frames]
+        ims = [f if f.shape == (SIZE, SIZE, 3) and f.dtype == np.uint8 else aesthetic_input(f, squash) for f in frames]
         x = torch.from_numpy(np.stack([np.asarray(im, np.float32) / 255 for im in ims])).permute(0, 3, 1, 2).to(self.device)
         t = self.model.forward_intermediates(((x - self.mean) / self.std).to(self.dtype), indices=[LAYER], stop_early=True,
                                              normalize_intermediates=False, intermediates_only=True, output_fmt="NLC")
