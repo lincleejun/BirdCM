@@ -1,4 +1,5 @@
-// The export dialog: choose which birds (species checklist), then a table (CSV / JSON) or an eBird import file.
+// The export dialog: choose which birds (species checklist), then a table (CSV / JSON), XMP sidecars, a copy of the
+// originals by species, or an eBird import file.
 import { useEffect, useMemo, useState } from "react";
 import { get, post, postText } from "./api";
 import type { PhotoRow } from "./types";
@@ -14,7 +15,10 @@ interface XmpPlan { create: number; modify: number; skipped: Record<string, numb
 interface XmpDone { created: number; modified: number; unchanged: number; skipped: Record<string, number> }
 interface XmpUndo { batch: number | null; deleted: number; restored: number; kept: { file: string; reason: string }[] }
 
+interface CopyPlan { files: number; bytes: number; folders: number; there: number; skipped: Record<string, number>; conflicts: string[]; copied?: number }
+
 const NONE = "__none__";
+const DEST = "birdcm.copy_dest";            // the last destination, remembered in this browser
 const skips = (m: Record<string, number>) => Object.entries(m).map(([why, n]) => t("export.skip_item", { n, why })).join(t("export.skip_sep"));                                    // photos without a species (不确定 / 没有鸟)
 
 /** The species a row stands for in the checklist: the burst-corrected one (withFix already applied), genus "X sp.". */
@@ -44,6 +48,7 @@ export default function ExportDialog({ scanId, photos, view, onClose, saveTable 
   const [sel, setSel] = useState<Set<string>>(() => new Set(counts.map(([k]) => k)));
   useEffect(() => { setSel(new Set(counts.map(([k]) => k))); }, [onlyView]); // eslint-disable-line react-hooks/exhaustive-deps
   const [q, setQ] = useState("");
+  const [minN, setMinN] = useState(5);          // 选够张数的: only the birds with at least this many photos in scope
   const shown = counts.filter(([k, e]) => !q || (k + " " + e.name).toLowerCase().includes(q.toLowerCase()));
   const chosen = scope.filter((p) => sel.has(speciesOf(p)));
   const inView = new Set(view.map(speciesOf));
@@ -118,6 +123,38 @@ export default function ExportDialog({ scanId, photos, view, onClose, saveTable 
   };
   const xmpN = asking ? asking.plan.create + asking.plan.modify : 0;
 
+  // Originals copied into <dest>/<species>/: the same ask-then-confirm; nothing at the destination is replaced
+  const [dest, setDest] = useState(() => { try { return localStorage.getItem(DEST) ?? ""; } catch { return ""; } });
+  const [copyAsk, setCopyAsk] = useState<{ plan: CopyPlan; ids: number[]; dest: string } | null>(null);
+  const [copyMsg, setCopyMsg] = useState("");
+  useEffect(() => { setCopyAsk(null); }, [chosenKey, dest]);
+  const copyTail = (r: CopyPlan) => (Object.keys(r.skipped).length ? t("export.skipped", { why: skips(r.skipped) }) : "")
+    + (r.conflicts.length ? t("export.copy_conflicts", { list: r.conflicts.join(t("export.skip_sep")) }) : "");
+  const pickDest = async () => {
+    setErr("");
+    try { const r = await post<{ folder: string | null }>("/api/pick-folder"); if (r.folder) setDest(r.folder); } catch (e) { setErr(String((e as Error).message)); }
+  };
+  const askCopy = async () => {
+    setErr(""); setCopyMsg(""); setBusy(true);
+    const ids = chosen.map((p) => p.id), to = dest.trim();
+    try {
+      const plan = await post<CopyPlan>(`/api/scans/${scanId}/copy`, { ids, dest: to, dry: true });
+      try { localStorage.setItem(DEST, to); } catch { /* private window */ }
+      if (plan.files) setCopyAsk({ plan, ids, dest: to });
+      else setCopyMsg(t("export.copy_nothing", { there: plan.there }) + copyTail(plan));
+    } catch (e) { setErr(String((e as Error).message)); }
+    setBusy(false);
+  };
+  const runCopy = async () => {
+    if (!copyAsk) return;
+    setErr(""); setBusy(true);
+    try {
+      const r = await post<CopyPlan>(`/api/scans/${scanId}/copy`, { ids: copyAsk.ids, dest: copyAsk.dest });
+      setCopyMsg(t("export.copy_done", { copied: r.copied ?? 0, there: r.there }) + copyTail(r));
+    } catch (e) { setErr(String((e as Error).message)); }
+    setCopyAsk(null); setBusy(false);
+  };
+
   return (
     <div className="dlg-body export">
       <label className="row" style={{ marginBottom: 8 }}><input type="checkbox" checked={onlyView} onChange={(e) => setOnlyView(e.target.checked)} /> {t("export.only_view", { n: view.length })}</label>
@@ -127,6 +164,8 @@ export default function ExportDialog({ scanId, photos, view, onClose, saveTable 
           <button type="button" className="btn slim" onClick={() => setSel(new Set(counts.map(([k]) => k)))}>{t("export.all")}</button>
           <button type="button" className="btn slim" onClick={() => setSel(new Set())}>{t("export.none")}</button>
           <button type="button" className="btn slim" onClick={() => setSel(new Set(counts.map(([k]) => k).filter((k) => inView.has(k))))}>{t("export.in_view")}</button>
+          <input className="eb-n" type="number" min={1} aria-label={t("export.min_n")} value={minN} onChange={(e) => setMinN(Math.max(1, Number(e.target.value) || 1))} />
+          <button type="button" className="btn slim" onClick={() => setSel(new Set(counts.filter(([k, e]) => k !== NONE && e.n >= minN).map(([k]) => k)))}>{t("export.min_pick")}</button>
           {counts.length > 12 && <input className="map-search" placeholder={t("export.search")} value={q} onChange={(e) => setQ(e.target.value)} />}
         </div>
         <ul className="exp-sp-list">
@@ -164,6 +203,28 @@ export default function ExportDialog({ scanId, photos, view, onClose, saveTable 
           </div>
         )}
         {xmpMsg && <p className="hint" role="status">{xmpMsg}</p>}
+      </section>
+      <section className="ebird">
+        <h4 className="panel-h">{t("export.copy_title")}</h4>
+        <p className="hint">{t("export.copy_hint")}</p>
+        {!copyAsk && (
+          <div className="row">
+            <input className="map-search" style={{ flex: 1 }} aria-label={t("export.copy_dest")} placeholder={t("export.copy_dest")} value={dest} onChange={(e) => setDest(e.target.value)} />
+            <button className="btn" disabled={busy} onClick={pickDest}>{t("export.copy_pick")}</button>
+            <button className="btn" disabled={busy || !chosen.length || !dest.trim()} onClick={askCopy}>{t("export.copy_ask")}</button>
+          </div>
+        )}
+        {copyAsk && (
+          <div className="warn" role="alertdialog" aria-label={t("export.copy_confirm_label")}>
+            <p>{t("export.copy_confirm", { files: copyAsk.plan.files, gb: (copyAsk.plan.bytes / 1e9).toFixed(1), dest: copyAsk.dest, folders: copyAsk.plan.folders, there: copyAsk.plan.there })}
+              {copyTail(copyAsk.plan)}</p>
+            <div className="row">
+              <button className="btn primary" disabled={busy} onClick={runCopy}>{busy ? t("export.copying") : t("export.copy_n", { n: copyAsk.plan.files })}</button>
+              <button className="btn link" disabled={busy} onClick={() => setCopyAsk(null)}>{t("export.cancel")}</button>
+            </div>
+          </div>
+        )}
+        {copyMsg && <p className="hint" role="status">{copyMsg}</p>}
       </section>
       <section className="ebird">
         <h4 className="panel-h">{t("export.ebird_title")}</h4>

@@ -241,6 +241,15 @@ MSG: dict[str, tuple[str, str]] = {
     "xmp.newline": ("字段含换行，拒绝交给 exiftool：{x}", "A field with a line break; not passed to exiftool: {x}"),
     "xmp.kept_changed": ("我们写入后又被改过（Lightroom 或你自己），没动它", "Changed after we wrote it (by Lightroom or you); left alone"),
     "xmp.kept_deleted": ("已经被删了", "Already deleted"),
+    # ---- copy.py (skip reasons: the dialog's counts) ----
+    "copy.skip_no_species": ("没认出鸟种", "No species"),
+    "copy.skip_missing": ("原片不在了", "The original is gone"),
+    "copy.skip_name": ("鸟名不能当文件夹名", "The bird's name cannot be a folder name"),
+    "copy.skip_conflict": ("目标里已有同名的另一个文件，没动它", "Another file of that name is already there; left alone"),
+    "copy.skip_dup": ("这一批里有两个同名文件，只复制了第一个", "Two files of one name in this batch; only the first was copied"),
+    "copy.cannot_write": ("复制不进去：{e}", "Cannot copy: {e}"),
+    "copy.no_space": ("目标磁盘空间不够，要 {gb} GB", "Not enough room on the destination disk; {gb} GB needed"),
+    "copy.own_dir": ("这是观羽自己的数据或缓存目录，换一个：{p}", "That is BirdCM's own data or cache folder; choose another: {p}"),
     # ---- online.py (why / credit / changes are cached: stored as codes) ----
     "online.disclosure": (
         "在线资料会把你打开的鸟种学名或来源编号发送给 Wikipedia / Wikimedia，以及你启用的图片来源。只有点击「在线查名称/百科」才发送"

@@ -16,6 +16,8 @@ A local, private assistant for bird photographers. Your photos never leave your 
 - 连拍取一致结果；IUCN 受威胁等级；当地稀有度（数据表暂未发布，见下方许可）
 - 鸟种清单、统计、日历、地图；导出 CSV / JSON、[eBird 文件](docs/ebird.md)，以及给 Lightroom 的 XMP 边车（星级、鸟种关键字）
 - 不改原片、不上传；只有你在导出框里点了「写 XMP 边车」，才在 RAW 旁写同名 `.xmp`，可撤回
+- 按鸟种复制原片：导出框里把选中的原片（连同 `.xmp` 边车和 Lightroom 生成的 DNG）复制到「目标文件夹/鸟种英文名/」；只复制不移动，目标里已有的文件不覆盖
+- 整理到文件夹：首页把几次扫描（两天、几张卡）合在一起，只复制好片够数的鸟种（默认 1 星以上、同种至少 5 张），先看按鸟种的统计表再确认
 
 **iPhone 版**（iOS 17+）：单张照片离线识别。
 

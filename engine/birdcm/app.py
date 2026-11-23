@@ -228,6 +228,20 @@ class XmpBody(BaseModel):
     dry: bool = False                         # only count: what a write would create, change and skip
 
 
+class CopyBody(BaseModel):
+    dest: str                                 # the folder that holds the species folders
+    ids: list[int] | None = None              # as XmpBody
+    dry: bool = False                         # only count: files, bytes, new folders, what is already there
+
+
+class CollectBody(BaseModel):
+    dest: str
+    scans: list[int]                          # the photos of these scans together (two days, several cards)
+    min_stars: int = 1                        # a good photo has at least this many stars
+    min_photos: int = 5                       # a bird is copied when it has at least this many good photos
+    dry: bool = False
+
+
 class SingleCorrection(BaseModel):
     sci: str | None = None
     undo: bool = False
@@ -671,6 +685,49 @@ def create_app(port: int = 8765, token: str | None = None, store: Store | None =
         get_scan(sid)
         with xmp_lock:
             return xmp.undo(store, sid)
+
+    copy_lock = threading.Lock()
+
+    def copy_dest(given: str) -> Path:
+        dest = Path(given).expanduser()
+        if not dest.is_absolute() or not dest.is_dir():
+            raise HTTPException(400, t("app.not_dir", p=given))
+        dest = dest.resolve()
+        if any(config.inside(dest, d) for d in (config.data_dir(), config.cache_dir())):
+            raise HTTPException(400, t("copy.own_dir", p=dest))
+        return dest
+
+    def copy_to(photos: list[dict], dest: Path, dry: bool) -> dict:
+        from birdcm import copy
+        if dry:
+            return copy.summary(copy.plan(photos, dest))
+        with copy_lock:
+            try:
+                return copy.run(photos, dest)
+            except ValueError as e:
+                raise HTTPException(400, str(e)) from None
+
+    @api.post("/api/scans/{sid}/copy")
+    def copy_originals(sid: int, body: CopyBody):
+        """Originals (with their sidecars and variants) copied into dest/<species>/, only on this explicit request.
+        Nothing in dest is replaced. dry: the numbers for the confirmation."""
+        get_scan(sid)
+        dest = copy_dest(body.dest)
+        photos = store.snapshot(sid)["photos"]
+        if body.ids is not None:
+            keep = set(body.ids)
+            photos = [p for p in photos if p["id"] in keep]
+        return copy_to(photos, dest, body.dry)
+
+    @api.post("/api/collect")
+    def collect(body: CollectBody):
+        """Several scans at once: the good photos (min_stars) of the birds with enough of them (min_photos), copied
+        by species like /copy. The answer also has the table by bird: shot, good, bytes, taken or not."""
+        from birdcm import copy
+        dest = copy_dest(body.dest)
+        photos = [p for sid in sorted(set(body.scans)) for p in (get_scan(sid) and store.snapshot(sid)["photos"])]
+        picked, table = copy.collect(photos, body.min_stars, body.min_photos)
+        return {**copy_to(picked, dest, body.dry), "species": table}
 
     @api.post("/api/singles/{sid}/correct")
     def correct_single(sid: int, body: SingleCorrection):

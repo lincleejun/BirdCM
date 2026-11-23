@@ -5,11 +5,12 @@ import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import ExportDialog from "./Export";
+import CollectDialog from "./Collect";
 import { row } from "./fixture";
 import { getLang, setLang, t } from "./i18n";
 import { M } from "./i18n.text";
 import Results from "./Results";
-import type { Snapshot } from "./types";
+import type { Scan, Snapshot } from "./types";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -81,8 +82,9 @@ describe("the English page", () => {
   let sent: string[] = [];
   afterEach(() => { vi.unstubAllGlobals(); setLang("zh", false); });
 
+  let copies: { dest: string; dry?: boolean; ids: number[]; scans?: number[] }[] = [];
   async function render(el: React.ReactElement) {
-    sent = [];
+    sent = []; copies = [];
     vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
       sent.push((init?.headers as Record<string, string> | undefined)?.["Accept-Language"] ?? "");
       if (url === "/api/session") return json({ token: "t" });
@@ -91,6 +93,13 @@ describe("the English page", () => {
       if (url === `/api/scans/${SID}/related`) return json({ newer: null, previous: null, stale: false });
       if (url.includes("/ebird/plan")) return json({ species: [], checklists: [] });
       if (url.includes("/xmp")) return json({ create: 0, modify: 0, skipped: {}, last: null });
+      if (url === "/api/collect") {
+        copies.push(JSON.parse(init!.body as string));
+        return json({ files: 3, bytes: 9e7, folders: 1, there: 0, skipped: {}, conflicts: [], copied: 3, species: [
+          { name: "Belted Kingfisher", shot: 40, good: 6, bytes: 9e7, take: true }, { name: "Green Heron", shot: 9, good: 2, bytes: 3e7, take: false },
+          { name: null, shot: 5, good: 1, bytes: 1e7, take: false }] });
+      }
+      if (url.includes("/copy")) { copies.push(JSON.parse(init!.body as string)); return json({ files: 2, bytes: 7e7, folders: 1, there: 1, skipped: {}, conflicts: ["Little Egret/B.ARW"], copied: 2 }); }
       if (url.startsWith("/api/species")) return json([]);
       return json({ ok: true });
     }));
@@ -124,8 +133,45 @@ describe("the English page", () => {
   });
 
   it("the export dialog", async () => {
+    localStorage.setItem("birdcm.copy_dest", "/tmp/bird");
     const { box, done } = await render(<ExportDialog scanId={SID} photos={photos} view={photos.slice(0, 3)} onClose={() => {}} saveTable={() => {}} />);
     expect(box.textContent).toContain("Which birds");
+    expect(chinese(box)).toEqual([]);
+    // the birds with enough photos: with a threshold above every count, none stays ticked
+    const ticked = () => box.querySelectorAll(".exp-sp-list input:checked").length;
+    expect(ticked()).toBeGreaterThan(0);
+    const min = box.querySelector<HTMLInputElement>('input[aria-label="Fewest photos"]')!;
+    await act(async () => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(min, "99"); min.dispatchEvent(new Event("input", { bubbles: true })); });
+    await clickEach([...box.querySelectorAll("button")].filter((x) => x.textContent === "or more photos"));
+    expect(ticked()).toBe(0);
+    await clickEach([...box.querySelectorAll("button")].filter((x) => x.textContent === "All"));
+    // copy by species: the counts first (dry), the copy only after the confirmation, to the remembered destination
+    const button = (text: string) => [...box.querySelectorAll("button")].filter((x) => x.textContent === text);
+    await clickEach(button("Copy originals…"));
+    expect(box.textContent).toContain("This copies 2 files (0.1 GB) into /tmp/bird and makes 1 new species folder; 1 already there");
+    expect(copies.map((c) => [c.dest, c.dry, c.ids.length])).toEqual([["/tmp/bird", true, photos.length]]);
+    await clickEach(button("Copy 2 files"));
+    expect(copies[1].dry).toBeUndefined();
+    expect(box.textContent).toContain("Copied 2 files; 1 already there. Same name but another file: Little Egret/B.ARW.");
+    expect(chinese(box)).toEqual([]);
+    done();
+  });
+  it("collecting several scans: the table by bird first, the copy after the confirmation", async () => {
+    localStorage.setItem("birdcm.copy_dest", "/tmp/bird");
+    HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) { this.setAttribute("open", ""); };
+    const scan = (id: number, folder: string) => ({ id, folder, recursive: 0, region: null, ratio: { keep: 50 }, state: "completed", error: null, created_at: 0,
+      counts: { total: 10, done: 10, failed: 0 } }) as unknown as Scan;
+    const { box, done } = await render(<CollectDialog scans={[scan(1, "/p/day1"), scan(2, "/p/day2")]} onClose={() => {}} />);
+    const button = (text: string) => [...box.querySelectorAll("button")].filter((x) => x.textContent === text);
+    expect((button("Count first")[0] as HTMLButtonElement).disabled).toBe(true);          // no scan ticked yet
+    await clickEach([...box.querySelectorAll(".exp-sp-list input")]);
+    await clickEach(button("Count first"));
+    expect(copies).toEqual([{ scans: [1, 2], min_stars: 1, min_photos: 5, dest: "/tmp/bird", dry: true }]);
+    expect([...box.querySelectorAll("tbody tr")].map((r) => r.textContent)).toEqual(["Belted Kingfisher4060.1"]);
+    expect(box.textContent).toContain("Not enough good photos, not copied: 2 birds (3 photos): Green Heron 2; No species (uncertain / no bird) 1");
+    await clickEach(button("Copy 3 files"));
+    expect(copies[1].dry).toBe(false);
+    expect(box.textContent).toContain("Copied 3 files; 0 already there.");
     expect(chinese(box)).toEqual([]);
     done();
   });

@@ -3,6 +3,7 @@ import { createRoot } from "react-dom/client";
 import { get, post, useEngine } from "./api";
 import Results, { stateLabel } from "./Results";
 import Singles from "./Singles";
+import CollectDialog from "./Collect";
 import KeepControl, { DEFAULT_KEEP, type KeepSetting } from "./Keep";
 import LocationPicker, { type Country, rememberedPlace } from "./Location";
 import { Records, Stats } from "./Library";
@@ -19,6 +20,7 @@ function Setup({ onOpen, catalogue }: { onOpen: (id: number) => void; catalogue:
   const [scans, setScans] = useState<Scan[]>([]);
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
+  const [collect, setCollect] = useState(false);
 
   useEffect(() => {
     get<ModelStatus>("/api/models").then(setModels).catch(() => {});
@@ -86,6 +88,7 @@ function Setup({ onOpen, catalogue }: { onOpen: (id: number) => void; catalogue:
           {err && <p className="error-text" role="alert">{err}</p>}
           <p className="note">{t("setup.note")}</p>
         </div>
+        {scans.some((s) => s.state === "completed") && <button className="btn link" onClick={() => setCollect(true)}>{t("collect.open")}</button>}
         {scans.length > 0 && (
           <div className="recent"><span className="label">{t("setup.recent")}</span>
             {scans.slice(0, 6).map((s) => (
@@ -100,6 +103,7 @@ function Setup({ onOpen, catalogue }: { onOpen: (id: number) => void; catalogue:
             ))}
           </div>
         )}
+        {collect && <CollectDialog scans={scans.filter((s) => s.state === "completed")} onClose={() => setCollect(false)} />}
       </section>
       <aside className="hero" aria-label={t("setup.hero_label")}>
         {heroOk ? (
