@@ -32,7 +32,10 @@ export default function ExportDialog({ scanId, photos, view, onClose, saveTable 
   saveTable: (rows: PhotoRow[], kind: "csv" | "json") => void;
 }) {
   const [onlyView, setOnlyView] = useState(false);
-  const scope = onlyView ? view : photos;
+  const [onlyStarred, setOnlyStarred] = useState(false);
+  const starred = (p: PhotoRow) => (p.stars ?? 0) > 0;
+  const base = onlyView ? view : photos;
+  const scope = useMemo(() => onlyStarred ? base.filter(starred) : base, [base, onlyStarred]);
   const counts = useMemo(() => {
     const m = new Map<string, { n: number; stars: number; name: string; genus: boolean }>();
     for (const p of scope) {
@@ -46,7 +49,7 @@ export default function ExportDialog({ scanId, photos, view, onClose, saveTable 
   }, [scope]);
   // every species ticked by default, except genus-only and "no species" for eBird (they are opt-in below)
   const [sel, setSel] = useState<Set<string>>(() => new Set(counts.map(([k]) => k)));
-  useEffect(() => { setSel(new Set(counts.map(([k]) => k))); }, [onlyView]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { setSel(new Set(counts.map(([k]) => k))); }, [onlyView, onlyStarred]); // eslint-disable-line react-hooks/exhaustive-deps
   const [q, setQ] = useState("");
   const [minN, setMinN] = useState(5);          // 选够张数的: only the birds with at least this many photos in scope
   const shown = counts.filter(([k, e]) => !q || (k + " " + e.name).toLowerCase().includes(q.toLowerCase()));
@@ -158,6 +161,7 @@ export default function ExportDialog({ scanId, photos, view, onClose, saveTable 
   return (
     <div className="dlg-body export">
       <label className="row" style={{ marginBottom: 8 }}><input type="checkbox" checked={onlyView} onChange={(e) => setOnlyView(e.target.checked)} /> {t("export.only_view", { n: view.length })}</label>
+      <label className="row" style={{ marginBottom: 8 }}><input type="checkbox" checked={onlyStarred} onChange={(e) => setOnlyStarred(e.target.checked)} /> {t("export.only_starred", { n: base.filter(starred).length })}</label>
       <fieldset className="exp-species">
         <legend>{t("export.which_birds")}</legend>
         <div className="row">
