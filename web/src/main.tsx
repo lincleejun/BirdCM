@@ -7,6 +7,7 @@ import CollectDialog from "./Collect";
 import KeepControl, { DEFAULT_KEEP, type KeepSetting } from "./Keep";
 import LocationPicker, { type Country, rememberedPlace } from "./Location";
 import { Records, Stats } from "./Library";
+import { DevelopDest, developAvailable, startDevelop } from "./Develop";
 import type { ModelStatus, Place, Scan } from "./types";
 import "./styles.css";
 import { getLang, setLang, t } from "./i18n";
@@ -21,6 +22,9 @@ function Setup({ onOpen, catalogue }: { onOpen: (id: number) => void; catalogue:
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
   const [collect, setCollect] = useState(false);
+  const [canDevelop, setCanDevelop] = useState(false);
+  const [autoDevelop, setAutoDevelop] = useState(() => localStorage.getItem("autoDevelop") === "1");
+  useEffect(() => { developAvailable().then(setCanDevelop); }, []);
 
   useEffect(() => {
     get<ModelStatus>("/api/models").then(setModels).catch(() => {});
@@ -42,6 +46,8 @@ function Setup({ onOpen, catalogue }: { onOpen: (id: number) => void; catalogue:
     setBusy(true); setErr("");
     try {
       const r = await post<{ id: number }>("/api/scans", { folder: folder.trim(), recursive: sub, region: place, ratio });
+      // the script waits for the scan, then develops; if it can't start, the results page has the button to retry
+      if (canDevelop && autoDevelop) await startDevelop(r.id).catch(() => {});
       onOpen(r.id);
     } catch (e) { setErr(String((e as Error).message)); setBusy(false); }
   };
@@ -72,6 +78,8 @@ function Setup({ onOpen, catalogue }: { onOpen: (id: number) => void; catalogue:
             <button className="btn" onClick={pick}>{t("setup.pick")}</button>
           </div>
           <label className="row hint" style={{ marginTop: 10 }}><input type="checkbox" checked={sub} onChange={(e) => setSub(e.target.checked)} /> {t("setup.subfolders")}</label>
+          {canDevelop && <label className="row hint" style={{ marginTop: 6 }}><input type="checkbox" checked={autoDevelop} onChange={(e) => { setAutoDevelop(e.target.checked); localStorage.setItem("autoDevelop", e.target.checked ? "1" : "0"); }} /> {t("develop.auto")}</label>}
+          {canDevelop && autoDevelop && <div className="row" style={{ marginLeft: 22 }}><DevelopDest /></div>}
         </div>
         <div className="field">
           <span className="label">{t("setup.place")}</span>

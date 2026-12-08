@@ -18,6 +18,7 @@ A local, private assistant for bird photographers. Your photos never leave your 
 - 不改原片、不上传；只有你在导出框里点了「写 XMP 边车」，才在 RAW 旁写同名 `.xmp`，可撤回
 - 按鸟种复制原片：导出框里把选中的原片（连同 `.xmp` 边车和 Lightroom 生成的 DNG）复制到「目标文件夹/鸟种英文名/」；只复制不移动，目标里已有的文件不覆盖
 - 整理到文件夹：首页把几次扫描（两天、几张卡）合在一起，只复制好片够数的鸟种（默认 1 星以上、同种至少 5 张），先看按鸟种的统计表再确认
+- 出片（可选）：配置了出片脚本（环境变量 `BIRDCM_PIPELINE`，或 `~/Library/Application Support/BirdCM/pipeline`）时，结果页多一个「出片」按钮、首页多一个「扫描完自动出片」：把 1 星以上的照片交给这个脚本（比如 DxO 降噪 + Lightroom 调整 + 按鸟种导出），选成片目录和裁切比例；没有配置就不显示
 
 **iPhone 版**（iOS 17+）：单张照片离线识别。
 

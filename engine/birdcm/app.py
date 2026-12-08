@@ -228,6 +228,14 @@ class XmpBody(BaseModel):
     dry: bool = False                         # only count: what a write would create, change and skip
 
 
+DEVELOP_CROPS = ("16:9", "3:2", "4:3", "4:5", "1:1", "auto", "none")
+
+
+class DevelopBody(BaseModel):
+    dest: str | None = None           # where the JPEGs go (by species); None: the develop script's own default
+    crop: str | None = None           # the crop the person picked (16:9, 4:5, auto, none ...); None: the script's default
+
+
 class CopyBody(BaseModel):
     dest: str                                 # the folder that holds the species folders
     ids: list[int] | None = None              # as XmpBody
@@ -706,6 +714,44 @@ def create_app(port: int = 8765, token: str | None = None, store: Store | None =
                 return copy.run(photos, dest)
             except ValueError as e:
                 raise HTTPException(400, str(e)) from None
+
+    develop_runs: dict[int, subprocess.Popen] = {}
+
+    def develop_log(sid: int) -> Path:
+        return config.data_dir() / "develop" / f"scan-{sid}.log"
+
+    @api.get("/api/develop")
+    def develop_available():
+        return {"available": config.pipeline() is not None}
+
+    @api.post("/api/scans/{sid}/develop")
+    def develop(sid: int, body: DevelopBody | None = None):
+        """Hand this scan's starred photos to the configured pipeline (config.pipeline): it waits for the scan to finish,
+        then does its own work (denoise, Lightroom, export). One batch at a time; its output goes to a log we show."""
+        exe = config.pipeline()
+        if not exe:
+            raise HTTPException(404, t("app.no_pipeline"))
+        scan = get_scan(sid)
+        if any(p.poll() is None for p in develop_runs.values()):
+            raise HTTPException(409, t("app.develop_busy"))
+        log = develop_log(sid)
+        log.parent.mkdir(parents=True, exist_ok=True)
+        dest = body and body.dest and Path(body.dest).expanduser()
+        if dest and not dest.is_absolute():
+            raise HTTPException(400, t("app.not_dir", p=body.dest))
+        args = [str(exe), scan["folder"], "--reuse-scan", str(sid), *([] if scan["recursive"] else ["--no-recursive"]),
+                *(["--output", str(dest)] if dest else []),
+                *(["--crop", body.crop] if body and body.crop in DEVELOP_CROPS else [])]
+        with log.open("w") as out:
+            develop_runs[sid] = subprocess.Popen(args, stdout=out, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL,
+                                                 start_new_session=True, env={**os.environ, "BIRDCM_URL": f"http://127.0.0.1:{port}"})
+        return {"started": True}
+
+    @api.get("/api/scans/{sid}/develop")
+    def develop_status(sid: int):
+        p, log = develop_runs.get(sid), develop_log(sid)
+        return {"running": p is not None and p.poll() is None, "exit": p and p.poll(),
+                "log": log.read_text(errors="replace").splitlines()[-8:] if log.exists() else []}
 
     @api.post("/api/scans/{sid}/copy")
     def copy_originals(sid: int, body: CopyBody):

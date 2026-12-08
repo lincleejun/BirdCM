@@ -123,6 +123,8 @@ MSG: dict[str, tuple[str, str]] = {
     "app.location_label": ("位置名称要是文字", "The location name must be text"),
     "app.region_code": ("地区代码要是 ISO 3166 代码（如 US、US-CA）", "The region code must be an ISO 3166 code (such as US or US-CA)"),
     "app.no_scan": ("没有这个扫描", "No such scan"),
+    "app.no_pipeline": ("没有配置出片脚本（BIRDCM_PIPELINE）", "No develop script configured (BIRDCM_PIPELINE)"),
+    "app.develop_busy": ("已经有一批在出片，等它完成", "Another batch is being developed; wait for it to finish"),
     "app.place_search": ("在线地名搜索用不了：{e}", "Online place search is unavailable: {e}"),
     "app.bad_point": ("经纬度不对", "Invalid latitude / longitude"),
     "app.pick_macos": ("只在 macOS 上能弹出选择窗口，请直接输入路径", "The folder picker works on macOS only; type the path instead"),

@@ -4,6 +4,7 @@ import { get, post, put, useEngine } from "./api";
 const CHIPS = 3;                                   // species chips shown before "+n", so the bar stays one row at 1440 px
 import CorrectPanel, { type Pick, type Scope } from "./Correct";
 import ExportDialog from "./Export";
+import Develop from "./Develop";
 import KeepControl, { KeepButton, keepOf, type KeepSetting } from "./Keep";
 import LocationPicker, { type Country, PlaceName, PlaceOf } from "./Location";
 import { getLang, type Key, t } from "./i18n";
@@ -556,6 +557,7 @@ export default function Results({ scanId, onBack, onOpen, catalogue, brand, nav 
           <div className="res-actions">
             <button className="btn slim" onClick={() => setRescanOpen(true)}>{t("results.rescan")}</button>
             <button className="btn slim primary" disabled={!complete} onClick={() => { setExportOpen(true); exportRef.current?.showModal(); }}>{t("results.export")}</button>
+            <Develop scanId={scanId} />
             <button className="btn slim link" onClick={onBack}>{t("results.new_batch")}</button>
             {nav}
           </div>
