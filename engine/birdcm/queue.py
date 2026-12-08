@@ -5,6 +5,7 @@ States (store.py): queued -> running -> stopping -> paused -> finalizing -> comp
 """
 from __future__ import annotations
 
+import json
 import queue
 import threading
 import traceback
@@ -12,13 +13,13 @@ from collections.abc import Callable
 from concurrent.futures import Future
 
 from birdcm.i18n import t
-from birdcm import stars
+from birdcm import decode, stars
 from birdcm.store import Store
 
 
 class Scheduler:
-    def __init__(self, store: Store, engine_factory: Callable[[], object]) -> None:
-        self.store, self.engine_factory, self.engine = store, engine_factory, None
+    def __init__(self, store: Store, engine_factory: Callable[[], object], exif: decode.ExifTool | None = None) -> None:
+        self.store, self.engine_factory, self.engine, self.exif = store, engine_factory, None, exif
         self.wake = threading.Event()
         self._quit = threading.Event()
         self.thread: threading.Thread | None = None
@@ -152,6 +153,7 @@ class Scheduler:
         if not self.store.set_state(sid, "finalizing", when=("queued", "running", "finalizing")):
             self.store.set_state(sid, "paused", when=("stopping",))
             return
+        self.read_camera_stars(sid)
         for _ in range(5):                                         # the settings may change while we compute: redo
             scan = self.store.scan(sid)
             try:
@@ -162,6 +164,26 @@ class Scheduler:
                 return
             if self.store.write_rating(sid, rating, complete=True, ratio=scan["ratio"]):
                 return
+
+    def read_camera_stars(self, sid: int) -> None:
+        """The stars set in the camera (必保: stars.rate keeps these photos), once per row: from the analysed photo's
+        shooting info, else (a result reused from before this was read, a failed photo) one exiftool pass over the RAWs
+        themselves, never our .xmp sidecars. Without exiftool, or when it fails, they stay unread and count as none."""
+        rows = self.store.camera_unread(sid)
+        got = {i: int(r) for i, _, r in rows if r is not None}
+        rest = [(i, p) for i, p, r in rows if r is None and decode.safe_arg(p)]
+        et = self.exif or getattr(self.engine, "exif", None)
+        for k in range(0, len(rest) if et is not None else 0, 100):
+            chunk = rest[k:k + 100]
+            try:
+                out = {r["SourceFile"]: r.get("Rating") for r in json.loads(et.run(
+                    ["-j", "-fast", "-charset", "filename=utf8", "-Rating#", *[p for _, p in chunk]]) or b"[]")}
+                got.update({i: max(0, min(5, int(out.get(p) or 0))) for i, p in chunk})
+            except Exception:  # noqa: BLE001 - unread is "none": the scan must still finish
+                traceback.print_exc()
+                break
+        if got:
+            self.store.set_camera_stars(got)
 
     def _rarity(self):
         """The rarity table for burst-corrected frames (they take the majority species' rarity); None when absent."""

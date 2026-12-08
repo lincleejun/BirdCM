@@ -69,6 +69,7 @@ const Tile = memo(function Tile({ p, st, active, picked, complete, more, marks, 
         <span className="tile-meta">
           {complete && p.stars !== null ? <span className="stars">{starTxt(p.stars)}</span> : <span className="pending-stars">{t("viewer.pending_stars")}</span>}
           {complete && p.star_auto && <span className="pill" title={t("results.computed_as", { stars: starLabel(p.star_auto.stars) })}>{t("viewer.manual_stars")}</span>}
+          {!!p.camera_stars && <span className="pill rare" title={t("results.camera_keep")}>{t("results.camera_stars", { n: p.camera_stars })}</span>}
           {r && !r.rejected && r.rarity && r.rarity.tier != null && <span className={`pill${r.rarity.tier <= 2 ? " rare" : ""}`}>{rarityText(r.rarity.label)}</span>}
           {r && !r.rejected && r.species_own && <span className="pill">{r.species?.manual ? t("results.by_owner") : t("results.by_burst")}</span>}
           {more && (p.burst_size ?? 1) > 1 && (
@@ -120,7 +121,7 @@ function exportRow(p: PhotoRow) {
   return {
     文件: p.file, 路径: p.path, 状态: p.state === "failed" ? t("results.v_failed") : p.state === "done" ? t("results.v_done") : t("results.row_unscanned"), 错误: p.error ?? "",
     星级: starLabel(p.stars), 理由: p.star_reason ?? "", 星级来源: p.star_auto ? t("results.v_manual") : p.stars === null ? "" : t("results.v_app"),
-    算出的星级: p.star_auto ? starLabel(p.star_auto.stars) : "",
+    算出的星级: p.star_auto ? starLabel(p.star_auto.stars) : "", 相机星级: p.camera_stars || "",
     中文名: l?.zh ?? "", 英文名: l?.en ?? "", 学名: l?.sci ?? (s ? named(s).sci : ""),
     按连拍组修正: r?.species_own && !r.species?.manual ? t("results.yes") : "", 鸟种来源: !r?.species ? "" : r.species.manual ? t("results.v_corrected") : r.species_own ? t("results.v_burst_fixed") : t("results.v_app"), 原识别: r?.species_own ? `${named(r.species_own).title} · ${named(r.species_own).sci} · ${pct(r.species_own.top5[0]?.p ?? 0)}` : "",
     识别结果: r ? nameOf(r) : "", 识别层级: s?.level ?? "", 把握: s?.label?.p ?? s?.top5[0]?.p ?? "",
@@ -156,6 +157,7 @@ const COL: Record<string, Key> = {
   "理由": "results.col_5",
   "星级来源": "results.col_6",
   "算出的星级": "results.col_7",
+  "相机星级": "results.col_49",
   "中文名": "results.col_8",
   "英文名": "results.col_9",
   "学名": "results.col_10",

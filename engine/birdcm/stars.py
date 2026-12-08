@@ -22,7 +22,9 @@ Rules, in order (the spec design §9 asks for):
    the next photo, so the quota stays filled when it can be.
 5. Species floor (after the caps): an identified species with no photo at two stars or more lifts its best qualifying
    photo to two stars; this may exceed the two-star quota by one per such species. Gated photos are never lifted.
-6. Bursts: one camera's frames sorted by capture time (sub-seconds kept) with gaps <= burst_gap s; a photo without a
+6. Starred in the camera (camera_stars >= 1, read from the RAW): kept whatever the rules above say, at least one star;
+   laid over the rating like the person's own stars (which still win), so they take no budget and move no other photo.
+7. Bursts: one camera's frames sorted by capture time (sub-seconds kept) with gaps <= burst_gap s; a photo without a
    time is its own burst. Rank inside a burst: stars, then Q.
 """
 from __future__ import annotations
@@ -406,6 +408,12 @@ def rate(rows: list[dict], ratio: dict | None, rarity=None, manual: dict[int, di
         idx.sort(key=lambda i: (-(out[i]["stars"] if out[i]["stars"] is not None else -2), -(out[i]["q"] or -1), seq[i]))
         for rank, i in enumerate(idx, 1):
             out[i].update(burst_group=g, burst_rank=rank, burst_size=len(idx))
+    for r in rows:                                                 # 必保: starred in the camera -> at least one star,
+        cam = r.get("camera_stars") or 0                           # whatever was computed (no bird, failed, ranked low);
+        if cam > 0:                                                # laid over like the person's stars: no budget, no other photo moves
+            if (out[r["id"]]["stars"] or 0) < 1:
+                why = out[r["id"]]["star_reason"]
+                out[r["id"]].update(stars=1, star_reason=R("stars.camera_joined", n=cam, r=why) if why else R("stars.camera", n=cam))
     for i, n in (fixed or {}).items():
         if i in res and res[i] is not None:                        # a failed photo has no stars to change
             out[i]["star_auto"] = {"stars": out[i]["stars"], "reason": out[i]["star_reason"]}
