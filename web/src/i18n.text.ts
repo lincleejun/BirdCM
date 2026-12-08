@@ -49,6 +49,8 @@ export const M = {
   "export.undone": ["已撤回：删掉 {deleted} 个、恢复 {restored} 个。", "Undone: {deleted} deleted, {restored} restored."],
   "export.undo_kept": [" {n} 个没动（{list}）。", " {n} left alone ({list})."],
   "export.undo_kept_item": ["{file}：{why}", "{file}: {why}"],
+  "results.camera_stars": ["相机 {n}★ 必保", "Camera {n}★ · kept"],
+  "results.camera_keep": ["在相机里标了星：无论算出几星都保留，至少一星", "Starred in the camera: always kept, at least one star"],
   "export.only_view": ["只导出当前筛选出的 {n} 张", (p) => `Only the ${plural(p.n, "photo")} in the current filter`],
   "export.which_birds": ["导出哪些鸟", "Which birds"],
   "export.all": ["全选", "All"],

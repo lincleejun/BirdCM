@@ -344,7 +344,7 @@ def create_app(port: int = 8765, token: str | None = None, store: Store | None =
         def engine_factory():
             from birdcm.pipeline import Engine
             return Engine(exif=exif)
-    sched = Scheduler(store, engine_factory)
+    sched = Scheduler(store, engine_factory, exif=exif)
     previews = Previews()
     names = places.use(store)
 

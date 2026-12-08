@@ -23,6 +23,8 @@ MSG: dict[str, tuple[str, str]] = {
     "stars.no_bird": ("没有找到鸟", "No bird found"),
     "stars.no_clear_bird": ("没有清楚的鸟", "No clear bird"),
     "stars.manual": ("主人手动设定", "Set by you"),
+    "stars.camera": ("相机里标了 {n} 星，必保", "Starred in the camera ({n}): always kept"),
+    "stars.camera_joined": ("相机里标了 {n} 星，必保（算出来：{r}）", "Starred in the camera ({n}): always kept (computed: {r})"),
     "stars.low_det": ("检测把握太低（{det:.2f}），不参与排名", "Detection confidence too low ({det:.2f}); not ranked"),
     "stars.low_aes": ("美学分太低（{aes:.2f}），不参与排名", "Aesthetic score too low ({aes:.2f}); not ranked"),
     "stars.low_sharp": ("头部清晰度太低，不参与排名", "Head too soft; not ranked"),

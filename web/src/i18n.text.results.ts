@@ -156,6 +156,7 @@ export const RESULTS = {
   "results.col_45": ["地区来源", "Region from"],
   "results.col_46": ["修正用的位置", "Location used"],
   "results.col_47": ["位置来源", "Location from"],
+  "results.col_49": ["相机星级", "Camera stars"],
   "results.col_48": ["拍摄周", "Week"],
   "results.export_name": ["选片结果", "BirdCM results"],
   "results.loading": ["读取中…", "Loading…"],

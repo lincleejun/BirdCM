@@ -172,6 +172,7 @@ export const Viewer = forwardRef<HTMLDialogElement, {
             <figure key={p.id} className="look-pane" data-pane={p.id}>
               {b && <figcaption><b>{p.file}</b> <span className="stars">{complete ? starTxt(p.stars) : t("viewer.pending_stars")}</span>
                 {p.star_auto && <span className="pill">{t("viewer.manual_stars")}</span>}
+                {!!p.camera_stars && <span className="pill rare" title={t("results.camera_keep")}>{t("results.camera_stars", { n: p.camera_stars })}</span>}
                 {complete && p.result && <StarSet on={p.star_auto ? p.stars : null} undo={!!p.star_auto} onStars={(s) => setStars([p.id], s)} />}</figcaption>}
               {p.result ? <Pane scanId={scanId} row={p} view={view} setView={setViewRaw} marks={marks} active={!!b && side === i} onActive={() => setSide(i)} />
                 : <img className="look-plain" src={`/api/photos/${p.id}/preview?v=${p.size}-${p.mtime_ns}`} alt={p.file} />}

@@ -232,7 +232,7 @@ def full_jpeg(job: dict) -> bytes:
 TAGS = ["-Make", "-Model", "-LensModel", "-LensID", "-FocalLength#", "-FNumber#", "-ExposureTime#", "-ISO#",
         "-ExposureCompensation#", "-FocusMode", "-AFAreaMode", "-DateTimeOriginal", "-SubSecTimeOriginal",
         "-OffsetTimeOriginal", "-GPSLatitude#", "-GPSLongitude#", "-FocusLocation#", "-Orientation#",
-        "-SerialNumber", "-InternalSerialNumber"]
+        "-SerialNumber", "-InternalSerialNumber", "-Rating#"]
 
 
 class ExifTool:
@@ -342,4 +342,6 @@ def parse_exif(r: dict) -> dict:
             "taken_at": taken, "gps": gps, "focus_raw": r.get("FocusLocation"),
             # the body, not the model: two bodies of one model must not share bursts
             "camera_id": " ".join(str(x) for x in (model or None, r.get("SerialNumber") or r.get("InternalSerialNumber")) if x) or None,
-            "orientation": int(_num(r.get("Orientation")) or 1)}
+            "orientation": int(_num(r.get("Orientation")) or 1),
+            # stars set in the camera (in the RAW itself, never our .xmp sidecar); 0 / absent = none
+            "rating": max(0, min(5, int(_num(r.get("Rating")) or 0)))}

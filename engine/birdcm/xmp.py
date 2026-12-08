@@ -78,6 +78,8 @@ def plan(photos: list[dict]) -> tuple[list[dict], dict[str, int]]:
         if why is None:
             side = sidecar(path, listing)
             kws, stars = keywords(p), p.get("stars")
+            if stars is not None and not p.get("star_auto") and (p.get("camera_stars") or 0) > stars:
+                stars = p["camera_stars"]                     # the camera's 4★ / 5★ is not written down to our 1★-3★
             before = None
             # same folder, same stem: never anything else (a name from the database must not point elsewhere)
             if side.parent != path.parent or side.name.lower() != (path.stem + ".xmp").lower() or not safe_arg(str(side)):

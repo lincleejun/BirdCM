@@ -25,6 +25,7 @@ SKIP_MISSING = "copy.skip_missing"
 SKIP_NAME = "copy.skip_name"
 SKIP_CONFLICT = "copy.skip_conflict"
 SKIP_DUP = "copy.skip_dup"
+CAMERA_FOLDER = "Camera starred"           # photos starred in the camera that have no species
 NAMED = 20                                 # conflicting file names listed in the answer (the rest only counted)
 
 
@@ -37,7 +38,7 @@ def folder_name(p: dict) -> str | None:
     "<Genus> sp". None when there is no species, "" when the name cannot be one folder name."""
     sp = _effective(p)
     if not sp:
-        return None
+        return CAMERA_FOLDER if p.get("camera_stars") and not p.get("star_auto") else None     # 必保 without a species still gets a folder
     lab = sp["label"]
     name = (lab["sci"] if sp["level"] == "genus" else lab.get("en") or lab["sci"]).strip().rstrip(".")
     return "" if not name or name.startswith(".") or any(c in name for c in "/\\:\0\r\n") else name
@@ -122,18 +123,20 @@ def plan(photos: list[dict], dest: Path) -> dict:
 
 def collect(photos: list[dict], min_stars: int, min_photos: int) -> tuple[list[dict], list[dict]]:
     """The photos of several scans thinned to the good ones of the well-covered birds: good = at least min_stars
-    stars; a bird is taken when it has at least min_photos good photos. A file listed by two scans counts once (the
+    stars or starred in the camera (必保); a bird is taken when it has at least min_photos good photos; its photos
+    starred in the camera are taken anyway. A file listed by two scans counts once (the
     later scan). -> (the photos to copy, [{name, shot, good, bytes, take}] most shot first; name None = no species)."""
     by: dict[str | None, list[dict]] = {}
     for p in {p["path"]: p for p in photos}.values():
         by.setdefault(folder_name(p) or None, []).append(p)
     picked, table = [], []
     for name, ps in sorted(by.items(), key=lambda x: -len(x[1])):
-        good = [p for p in ps if (p.get("stars") or 0) >= min_stars]
+        must = lambda p: p.get("camera_stars") and not p.get("star_auto")      # noqa: E731 - 必保, unless set by hand since
+        good = [p for p in ps if (p.get("stars") or 0) >= min_stars or must(p)]
         take = bool(name) and len(good) >= min_photos
-        table.append({"name": name, "shot": len(ps), "good": len(good), "bytes": sum(p["size"] for p in good), "take": take})
-        if take:
-            picked += good
+        go = good if take else [p for p in good if must(p)]                  # a thin bird still brings its 必保 photos
+        table.append({"name": name, "shot": len(ps), "good": len(good), "bytes": sum(p["size"] for p in go), "take": bool(go)})
+        picked += go
     return picked, table
 
 

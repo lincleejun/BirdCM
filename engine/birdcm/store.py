@@ -23,7 +23,7 @@ CREATE TABLE IF NOT EXISTS photo (
   id INTEGER PRIMARY KEY, scan_id INTEGER NOT NULL REFERENCES scan(id), seq INTEGER NOT NULL, path TEXT NOT NULL,
   size INTEGER NOT NULL, mtime_ns INTEGER NOT NULL, state TEXT NOT NULL, fp TEXT, result TEXT, error TEXT, reused INTEGER DEFAULT 0,
   stars INTEGER, star_reason TEXT, burst_group INTEGER, burst_rank INTEGER, burst_size INTEGER, species_fix TEXT, quality TEXT,
-  variants TEXT, star_auto TEXT, UNIQUE (scan_id, path));
+  variants TEXT, star_auto TEXT, camera_stars INTEGER, UNIQUE (scan_id, path));
 CREATE INDEX IF NOT EXISTS photo_reuse ON photo(path, size, mtime_ns, fp) WHERE state = 'done';
 CREATE INDEX IF NOT EXISTS photo_scan_state ON photo(scan_id, state);
 CREATE TABLE IF NOT EXISTS event (
@@ -46,7 +46,7 @@ CREATE TABLE IF NOT EXISTS place_name (key TEXT PRIMARY KEY, label TEXT, fetched
 """
 # scan.state: queued -> running -> stopping -> paused -> finalizing -> completed; failed = fatal engine error
 TERMINAL = ("done", "failed")
-PHOTO_COLS = "id, seq, path, size, mtime_ns, state, result, error, reused, stars, star_reason, burst_group, burst_rank, burst_size, species_fix, quality, variants, star_auto"
+PHOTO_COLS = "id, seq, path, size, mtime_ns, state, result, error, reused, stars, star_reason, burst_group, burst_rank, burst_size, species_fix, quality, variants, star_auto, camera_stars"
 
 
 def location(v):
@@ -113,6 +113,8 @@ class Store:
             for col in ("species_fix", "quality", "variants", "star_auto"):                 # databases from before these columns
                 if col not in have:
                     db.execute(f"ALTER TABLE photo ADD COLUMN {col} TEXT")
+            if "camera_stars" not in have:
+                db.execute("ALTER TABLE photo ADD COLUMN camera_stars INTEGER")
             have_s = {r[1] for r in db.execute("PRAGMA table_info(single)")}
             for col in ("fp", "correction"):
                 if col not in have_s:
@@ -465,6 +467,15 @@ class Store:
 
     def rows_for_rating(self, scan_id: int) -> list[dict]:
         return [photo_row(r) for r in self._db().execute(f"SELECT {PHOTO_COLS} FROM photo WHERE scan_id = ? ORDER BY seq", (scan_id,))]
+
+    def camera_unread(self, scan_id: int) -> list[tuple[int, str, int | None]]:
+        """(id, path, rating in its shooting info or None) of the rows whose camera stars were not read yet."""
+        return [tuple(r) for r in self._db().execute("SELECT id, path, json_extract(result, '$.exif.rating') FROM photo "
+                                                    "WHERE scan_id = ? AND camera_stars IS NULL", (scan_id,))]
+
+    def set_camera_stars(self, stars: dict[int, int]) -> None:
+        """photo id -> the stars set in the camera (0 = none), read once per scan row (Scheduler.read_camera_stars)."""
+        self._write(lambda db: db.executemany("UPDATE photo SET camera_stars = ? WHERE id = ?", [(n, i) for i, n in stars.items()]))
 
     def write_rating(self, scan_id: int, fields: dict[int, dict], complete: bool, ratio: dict | None = None,
                      set_ratio: bool = False) -> bool:

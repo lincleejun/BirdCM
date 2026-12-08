@@ -449,7 +449,7 @@ def build(it: dict, d: dict, exif: dict, boxes: list, rects: list, looks: list, 
         cut = Image.fromarray(d["frame"]).crop((int(x0 * fw), int(y0 * fh), max(int(x0 * fw) + 1, int(x1 * fw)), max(int(y0 * fh) + 1, int(y1 * fh))))
         look = list(cut.convert("L").resize((8, 8), Image.Resampling.BOX).tobytes())
     clip = clipping(d["frame"], s["box"]) if s else None
-    ex = {k: exif.get(k) for k in ("camera", "camera_id", "lens", "focal_mm", "aperture", "shutter", "iso", "ev", "focus_mode", "taken_at", "gps")}
+    ex = {k: exif.get(k) for k in ("camera", "camera_id", "lens", "focal_mm", "aperture", "shutter", "iso", "ev", "focus_mode", "taken_at", "gps", "rating")}
     reason = None if s else MSG["stars.no_clear_bird" if dets else "stars.no_bird"][0]     # stored: Chinese, shown via i18n.text
     return {
         "file": os.path.basename(it["path"]), "width": W, "height": H, "orientation": d["orientation"],
