@@ -9,6 +9,7 @@ import json
 import os
 import re
 import secrets
+import signal
 import subprocess
 import sys
 import threading
@@ -746,6 +747,19 @@ def create_app(port: int = 8765, token: str | None = None, store: Store | None =
             develop_runs[sid] = subprocess.Popen(args, stdout=out, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL,
                                                  start_new_session=True, env={**os.environ, "BIRDCM_URL": f"http://127.0.0.1:{port}"})
         return {"started": True}
+
+    @api.post("/api/scans/{sid}/develop/stop")
+    def develop_stop(sid: int):
+        """Cancel this scan's develop run: the whole process group (the script and what it started), like Ctrl-C."""
+        p = develop_runs.get(sid)
+        if p is None or p.poll() is not None:
+            return {"stopped": False}
+        with contextlib.suppress(ProcessLookupError):
+            os.killpg(p.pid, signal.SIGTERM)
+        p.wait(10)
+        with develop_log(sid).open("a") as out:
+            out.write(t("app.develop_cancelled") + "\n")
+        return {"stopped": True}
 
     @api.get("/api/scans/{sid}/develop")
     def develop_status(sid: int):

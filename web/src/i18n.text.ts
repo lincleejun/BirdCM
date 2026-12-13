@@ -52,6 +52,7 @@ export const M = {
   "export.only_starred": ["只导出标了星的（{n} 张）", (p) => `Only starred photos (${p.n})`],
   "develop.start": ["出片（DxO + Lightroom）", "Develop (DxO + Lightroom)"],
   "develop.running": ["出片中…", "Developing…"],
+  "develop.cancel": ["取消出片", "Cancel develop"],
   "develop.hint": ["把 1 星以上的照片交给出片脚本：DxO 降噪、Lightroom 按你的习惯调整、按鸟种导出 JPEG。Lightroom 会自动打开；PureRAW 要关着，原片所在的卡或硬盘要插着。", "Hands the photos with 1+ stars to the develop script: DxO denoise, Lightroom edits in your style, JPEGs by species. Lightroom opens by itself; PureRAW must be closed and the originals' card or disk connected."],
   "develop.dest": ["成片到", "JPEGs to"],
   "develop.dest_hint": ["成片按鸟种放进这个目录下的「鸟种英文名」文件夹；DxO 的 DNG 等工作文件在它的 _pipeline-work 里（Lightroom 引用它们，别删）。", "JPEGs go into <English species name> folders here; DxO DNGs and other working files stay in its _pipeline-work (Lightroom uses them: keep them)."],

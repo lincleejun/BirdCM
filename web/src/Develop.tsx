@@ -56,10 +56,14 @@ export default function Develop({ scanId }: { scanId: number }) {
     setErr("");
     try { await startDevelop(scanId); setS({ running: true, exit: null, log: [] }); } catch (e) { setErr(String((e as Error).message)); }
   };
+  const cancel = async () => {
+    try { await post(`/api/scans/${scanId}/develop/stop`, {}); setS(await get<Status>(`/api/scans/${scanId}/develop`)); } catch (e) { setErr(String((e as Error).message)); }
+  };
   return (
     <>
       <DevelopDest />
       <button className="btn slim" disabled={s?.running} onClick={go} title={t("develop.hint")}>{s?.running ? t("develop.running") : t("develop.start")}</button>
+      {s?.running && <button className="btn slim" onClick={cancel}>{t("develop.cancel")}</button>}
       {(last || err) && <span className={`hint${s?.exit || err ? " error" : ""}`} role="status" title={s?.log.join("\n")}
         style={{ maxWidth: "28ch", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", direction: "rtl" }}>{err || last}</span>}
     </>
