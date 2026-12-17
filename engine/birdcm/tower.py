@@ -5,12 +5,12 @@ from __future__ import annotations
 
 import numpy as np
 import torch
-from PIL import Image
 from safetensors.torch import load_file
 
 from birdcm import names as zh_names
 from birdcm.detect import unpack
-from birdcm.geometry import SIZE
+from birdcm.decode import aesthetic_input
+from birdcm.geometry import SIZE, square  # noqa: F401 - square: the crops' framing, also read as tower.square
 
 VISION = {"image_size": 224, "layers": 32, "width": 1280, "head_width": 80, "patch_size": 14}
 MEAN, STD = (0.48145466, 0.4578275, 0.40821073), (0.26862954, 0.26130258, 0.27577711)
@@ -30,24 +30,15 @@ def level_of(p1: float, p2: float, genus_p: float) -> str:
 EYE_VISIBLE = 0.5
 
 
-def square(im: Image.Image) -> Image.Image:
-    """Shortest side to 224, centre crop (the teacher's framing; geometry.square_map is its coordinate map)."""
-    k = SIZE / min(im.size)
-    w, h = round(im.width * k), round(im.height * k)
-    left, top = (w - SIZE) // 2, (h - SIZE) // 2
-    return im.resize((w, h), Image.Resampling.BICUBIC).crop((left, top, left + SIZE, top + SIZE))
-
-
 class Tower:
     def __init__(self, tower: str, names: str, parts: str, flight: str, device: str, clear: str | None = None,
                  aesthetic: str | None = None) -> None:
         import open_clip
-        from transformers.initialization import no_init_weights
-        with no_init_weights():                 # every weight is loaded below (strict): skip the random init
-            model = open_clip.model._build_vision_tower(1024, open_clip.model.CLIPVisionCfg(**VISION))
-        model.load_state_dict(unpack(load_file(tower)))
         self.dtype = torch.float32 if device == "cpu" else torch.float16
-        self.device, self.model = device, model.eval().to(device=device, dtype=self.dtype)
+        with torch.device("meta"):              # structure only: the weights are unpacked in their final dtype and assigned
+            model = open_clip.model._build_vision_tower(1024, open_clip.model.CLIPVisionCfg(**VISION))
+        model.load_state_dict(unpack(load_file(tower), self.dtype), assign=True)
+        self.device, self.model = device, model.eval().to(device)
         self.got: dict = {}
         self.model.transformer.resblocks[LAYER].register_forward_hook(lambda _m, _i, o: self.got.__setitem__("t", o))
         z = np.load(names)
@@ -95,17 +86,20 @@ class Tower:
         fly = self._flight(tokens)
         top = p.topk(5)
         vtop = pv.topk(2)
+        g_arg = gmass.argmax(-1)
+        # the small results to the CPU once, not item by item (each device read waits for the GPU)
+        top_i, top_p, g_all, gp_all = top.indices.tolist(), top.values.tolist(), g_arg.tolist(), gmass.gather(1, g_arg[:, None])[:, 0].tolist()
+        v_i, v_p, mc = vtop.indices[:, 0].tolist(), vtop.values.tolist(), max_cos.tolist()
         out = []
         for b in range(len(crops)):
-            ids, ps = top.indices[b].tolist(), top.values[b].tolist()
-            g = int(gmass[b].argmax())
-            genus = {"sci": self.genera[g] + " sp.", "en": None, "zh": None, "p": round(float(gmass[b, g]), 4)}
+            ids, ps, g = top_i[b], top_p[b], g_all[b]
+            genus = {"sci": self.genera[g] + " sp.", "en": None, "zh": None, "p": round(gp_all[b], 4)}
             level = level_of(ps[0], ps[1], genus["p"])
-            vi, (v1, v2) = int(vtop.indices[b, 0]), vtop.values[b].tolist()       # the picture alone, before the prior
+            vi, (v1, v2) = v_i[b], v_p[b]                                         # the picture alone, before the prior
             label = self.name(ids[0], ps[0]) if level == "species" else genus if level == "genus" else None
             out.append({"top5": [self.name(i, s) for i, s in zip(ids, ps)], "level": level, "label": label, "genus": genus,
                         "visual": {**self.name(vi, v1), "margin": round(v1 - v2, 4)}, "_ids": ids,
-                        "max_cos": round(float(max_cos[b]), 4),
+                        "max_cos": round(mc[b], 4),
                         "beak": pts[b, 0].tolist(), "eyes": [pts[b, 1].tolist(), pts[b, 2].tolist()],
                         "p_beak": float(vis[b, 0]), "p_eyes": [float(vis[b, 1]), float(vis[b, 2])],
                         "p_fly": float(fly[b]), "clear": clear[b]})
@@ -124,16 +118,19 @@ class Tower:
     @torch.no_grad()
     def aesthetic(self, frames: list[np.ndarray]) -> list[float | None]:
         """Whole-photo aesthetic score, 0-1 (EVA general score / 10): a second tower pass over the whole frame, mean of the
-        block-15 patch tokens, the linear head of aesthetic.safetensors. None without the head file."""
+        block-15 patch tokens, the linear head of aesthetic.safetensors. None without the head file. The pass stops after
+        block 15 (nothing later feeds the score); the shared tower is not cut, the identification pass still runs all 32.
+        An item may be the frame or its 224 x 224 input already made (decode.aesthetic_input, in the decode workers);
+        a 224 x 224 x 3 uint8 item is taken as the input (a frame like that comes out of those PIL calls unchanged)."""
         if self.aes is None or not frames:
             return [None] * len(frames)
         h = self.aes
         squash = int(h["frame"]) == 1
-        ims = [Image.fromarray(f).resize((SIZE, SIZE), Image.Resampling.BICUBIC) if squash else square(Image.fromarray(f))
-               for f in frames]
+        ims = [f if f.shape == (SIZE, SIZE, 3) and f.dtype == np.uint8 else aesthetic_input(f, squash) for f in frames]
         x = torch.from_numpy(np.stack([np.asarray(im, np.float32) / 255 for im in ims])).permute(0, 3, 1, 2).to(self.device)
-        self.model(((x - self.mean) / self.std).to(self.dtype))
-        t = self.got["t"][:, 1:].float().mean(1)                                   # (b, 1280)
+        t = self.model.forward_intermediates(((x - self.mean) / self.std).to(self.dtype), indices=[LAYER], stop_early=True,
+                                             normalize_intermediates=False, intermediates_only=True, output_fmt="NLC")
+        t = t["image_intermediates"][0].float().mean(1)                           # (b, 1280); class token already dropped
         y = ((t - h["mean"]) / h["std"]) @ h["weight"] + h["bias"]
         y = ((y - h["lo"]) / (h["hi"] - h["lo"])).clamp(0, 1)
         return [round(float(v), 4) for v in y.reshape(-1)]

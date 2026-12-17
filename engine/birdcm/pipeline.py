@@ -57,7 +57,7 @@ def fingerprint(region, model_digest: str | None = None, data: str | None = None
     stored result is reused only when this and the file's (size, mtime) match. An Engine passes the digest of the
     manifest it actually loaded (Engine.fingerprint)."""
     from birdcm import detect, tower
-    cfg = {**SETTINGS, "det": [detect.FLOOR, detect.SECOND, detect.SECOND_TOP],
+    cfg = {**SETTINGS, "det": [detect.FLOOR, detect.SECOND, detect.SECOND_TOP] + ([list(detect.TIERS)] if detect.CROP else []),
            "level": [tower.SPECIES_P, tower.SPECIES_MARGIN, tower.GENUS_P]}
     data = data or hashlib.sha256(b"".join(f.read_bytes() for f in (geo.REGIONS, geo.COUNTRIES, geo.INDEX, geo.GRID_FILE, geo.BOUNDARIES))).hexdigest()[:16]
     from birdcm import rarity
@@ -189,7 +189,7 @@ class Engine:
                         exif_futs.update({c: fut for c in chunk})
                     thumb, preview = image_paths(it["path"], it["size"], it["mtime_ns"])
                     job = {"path": it["path"], "size": it["size"], "mtime_ns": it["mtime_ns"], "thumb": str(thumb),
-                           "preview": str(preview), "mode": self.mode, "gray": True}
+                           "preview": str(preview), "mode": self.mode, "gray": True, "aesthetic": self._aes_frame()}
                     try:
                         fut = pool.submit(self.decode_fn, job)
                     except BrokenProcessPool:             # a worker died while we were on the GPU
@@ -218,6 +218,7 @@ class Engine:
                             continue
                         self._add("decode", d["t_decode"])
                         self._add("save", d["t_save"])
+                        self._add("aesthetic_input", d.get("t_aesthetic", 0.0))
                         if not ready:
                             first_ready = time.monotonic()
                         ready.append((it, d))
@@ -251,7 +252,7 @@ class Engine:
         st = os.stat(path)
         thumb, preview = image_paths(path, st.st_size, st.st_mtime_ns)
         job = {"path": path, "size": st.st_size, "mtime_ns": st.st_mtime_ns, "thumb": str(thumb), "preview": str(preview),
-               "mode": self.mode, "gray": True}
+               "mode": self.mode, "gray": True, "aesthetic": self._aes_frame()}
         try:
             d = (self._pool or self._new_pool()).submit(self.decode_fn, job).result(timeout=DECODE_TIMEOUT)
         except (BrokenProcessPool, TimeoutError):
@@ -264,6 +265,14 @@ class Engine:
         if err:
             raise RuntimeError(err)
         return res
+
+    def _aes_frame(self) -> int | None:
+        """The aesthetic head's frame flag for the decode workers (they make its input and must not import torch); None
+        without the head: no input made."""
+        try:
+            return int(self.tower.aes["frame"])
+        except Exception:  # noqa: BLE001 - no head, or a malformed one: no input made; Tower.aesthetic fails alone, as before
+            return None
 
     def _read_exif(self, paths: list[str]) -> dict[str, dict]:
         t = time.perf_counter()
@@ -351,7 +360,7 @@ class Engine:
                 r["rarity"] = self.rarity_of(r["species"], r)
                 r["pending"] = [x for x in r["pending"] if x != "rarity"]
         keep = [(n, r) for n, (_, r, _) in enumerate(built) if r and not r["rejected"]]
-        frames = [batch[n][1]["frame"] for n, _ in keep]
+        frames = [d["frame"] if d.get("aesthetic") is None else d["aesthetic"] for d in (batch[n][1] for n, _ in keep)]
         scores = [s for i in range(0, len(frames), self.tower_batch) for s in per_item(self.tower.aesthetic, frames[i:i + self.tower_batch])]
         for (n, r), sc in zip(keep, scores):
             if not isinstance(sc, Exception) and sc is not None:
