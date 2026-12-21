@@ -549,8 +549,15 @@ def test_models_missing_then_downloading_with_progress(env, monkeypatch, tmp_pat
         monkeypatch.setattr(models, "manifest", lambda: {"file": [{"name": "done.bin", "bytes": 500}, {"name": "big.bin", "bytes": 1000}]})
         r = c.get("/api/models", headers=OK).json()                        # a finished file stays in the total: no going back
         assert r["download"]["done"] == 750 and r["download"]["total"] == 1500
+        monkeypatch.setattr(models, "status", lambda: {"ready": True, "missing": [], "files": [
+            {"name": "done.bin", "path": str(d / "done.bin"), "released": True, "optional": False}]})
+        r = c.get("/api/models", headers=OK).json()                        # required here, an optional file still coming
+        assert r["engine"] == "downloading" and sched.state == "error"       # no load yet: it would miss that file
     finally:
         os.close(fd)
+    monkeypatch.setattr(sched, "retry", lambda: setattr(sched, "state", "loading"))
+    assert c.get("/api/models", headers=OK).json()["engine"] == "loading"  # the fetch is over: load now
+    sched.state = "error"
     sched.load_error = "RuntimeError: something else"                     # a real failure stays an error
     assert c.get("/api/models", headers=OK).json()["engine"] == "error"
 

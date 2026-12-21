@@ -437,7 +437,8 @@ def create_app(port: int = 8765, token: str | None = None, store: Store | None =
         if st["ready"] and no_files and not dl["active"]:
             sched.retry()                              # the files were downloaded meanwhile (and the fetch is over): load
         # files not here yet is not an error: "downloading" (a models-fetch runs) or "missing" (none runs: start one)
-        engine = ("downloading" if dl["active"] else "missing") if no_files and not st["ready"] else sched.state
+        # the required files may be here while the optional ones still download: "downloading" until the fetch is over
+        engine = "downloading" if no_files and dl["active"] else "missing" if no_files and not st["ready"] else sched.state
         return {**st, "exiftool": decode.ExifTool.available(), "engine_error": i18n.text(sched.engine_error),
                 "engine": engine, "load_error": i18n.text(sched.load_error), "download": dl}
 
