@@ -162,6 +162,7 @@ def test_split_species_without_their_own_prior_are_absent_where_the_rarity_table
     keeps the shared value; with no table the priors are as before."""
     import types
     from birdcm import geo, pipeline, rarity
+    rarity._table.clear()                  # an earlier test may have opened (or missed) the table under its own cache dir
     t = rarity.table()
     if t is None or not t.is_global:
         pytest.skip("global rarity table not installed")
