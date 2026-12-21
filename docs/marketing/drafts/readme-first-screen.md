@@ -16,7 +16,7 @@
 
 **拍鸟回来几千张连拍，在你自己的 Mac 上找鸟、认种、看眼睛清不清楚，按鸟种分好。照片不上传。**
 
-免费、开源（代码 MIT，模型许可见 [NOTICE.md](NOTICE.md)）。Apple Silicon · macOS 15+ · Sony ARW / DNG / JPG。
+免费、开源（代码 MIT，模型许可见 [NOTICE.md](NOTICE.md)）。Apple Silicon · macOS 15+ · 索尼 / 佳能 / 尼康 / 富士 / 松下 / 奥林巴斯 RAW、DNG、JPG。
 
 ![观羽：一次扫描的结果页](docs/promo/promo.gif)
 
@@ -28,9 +28,9 @@
 **下载**：[Releases](https://github.com/lincleejun/BirdCM/releases) 里的 `GuanYu-<版本>-arm64.dmg`。第一次使用下载约 0.8 GB 模型。
 
 > **现在的限制**
-> - 只支持 Sony ARW、DNG、JPG；Canon / Nikon RAW 在做，还没发布。
+> - 主要在 Sony ARW 上用过；佳能、尼康、富士、松下、奥林巴斯的 RAW 只用公开样片验证过，松下、奥林巴斯不读对焦点。
 > - 没有经过 Apple 公证：第一次打开会被拦下，到「系统设置 → 隐私与安全性」点「仍要打开」（[为什么](docs/marketing/drafts/faq.md)）。
-> - 公开版少了四个还在确认许可的模型和数据文件：没有当地稀有度，对非鸟照片的淘汰较弱，星级里少了美学分。
+> - 公开版少了美学分模型（许可还在确认），星级里没有美学分。
 > - 眼/喙和飞行模型头仅限非商业用途。
 
 iPhone 版（iOS 17+，单张离线识别）是未签名的 ipa，需要自己签名安装，见下文。
@@ -47,7 +47,7 @@ iPhone 版（iOS 17+，单张离线识别）是未签名的 ipa，需要自己�
 
 **Back from a shoot with thousands of bird bursts? GuanYu goes through them on your own Mac: finds the bird, names the species, checks the eye, sorts by species. Nothing is uploaded.**
 
-Free and open source (code MIT; model licences in [NOTICE.md](NOTICE.md)). Apple Silicon · macOS 15+ · Sony ARW / DNG / JPG.
+Free and open source (code MIT; model licences in [NOTICE.md](NOTICE.md)). Apple Silicon · macOS 15+ · Sony / Canon / Nikon / Fujifilm / Panasonic / Olympus RAW, DNG, JPG.
 
 ![GuanYu: the results of one scan](docs/promo/promo.gif)
 
@@ -59,9 +59,9 @@ Free and open source (code MIT; model licences in [NOTICE.md](NOTICE.md)). Apple
 **Download**: `GuanYu-<version>-arm64.dmg` from [Releases](https://github.com/lincleejun/BirdCM/releases). First use downloads about 0.8 GB of models.
 
 > **Limits today**
-> - Sony ARW, DNG and JPG only; Canon / Nikon RAW is in progress, not released.
+> - Used mostly with Sony ARW; Canon, Nikon, Fujifilm, Panasonic and Olympus RAW are checked on public sample files only, and Panasonic / Olympus give no focus point.
 > - Not notarized by Apple: macOS blocks the first launch; use System Settings → Privacy & Security → "Open Anyway" ([why](docs/marketing/drafts/faq.md)).
-> - The public build lacks four model and data files still under licence review: no local rarity, weaker rejection of non-bird photos, no aesthetic score in the stars.
+> - The public build lacks the aesthetic-score model (licence under review), so its stars have no aesthetic score.
 > - The eye/beak and flight model heads are for non-commercial use only.
 
 The iPhone app (iOS 17+, one photo at a time, offline) is an unsigned ipa you sign yourself; see below.
@@ -70,6 +70,6 @@ The iPhone app (iOS 17+, one photo at a time, offline) is an unsigned ipa you si
 ---
 
 注意：
-- 动图 `docs/promo/promo.gif` 用的是 4 张 CC0 示例照片，第 4 幕字幕写了「local rarity」，而 Mac 公开版没有本地稀有度。换一版在真实连拍上录的动图（见 `demo-video.md`），或者至少改掉那句字幕。
-- 四个未发布文件（`docs/eval.md` 第 11–12 行）对用户的影响写成三件事：稀有度、非鸟淘汰、星级的美学分。
+- 动图 `docs/promo/promo.gif` 用的是 4 张 CC0 示例照片，第 4 幕字幕写了「local rarity」（Mac 公开版现在有当地稀有度，这句可以留）。换一版在真实连拍上录的动图（见 `demo-video.md`），或者至少改掉那句字幕。
+- 未发布的只剩美学分模型（`models.toml`），对用户的影响写成一件事：星级里没有美学分。
 - FAQ 链接指向草稿位置，正式放时改到 `docs/faq.md`。

@@ -15,11 +15,11 @@
 
 - 中文：观羽是一个在旧金山南湾拍鸟的人给自己写的选片工具，免费、开源。一次外拍回来一两千张 RAW，它在本机给每张找鸟、认种（全球 11,172 种，按拍摄地点和月份修正），
   看眼睛和嘴清不清楚、是不是飞版，把连拍分组，先给 0–3 星作初筛；再记下你拍过哪些鸟，导出 eBird 文件，把星级和鸟名写进 Lightroom。
-  它现在只认索尼 ARW、DNG 和 JPG，只在 M 系列芯片的 Mac 上跑，还没有苹果公证；连拍里最后留哪一张，仍然要你自己挑。
+  它现在认索尼 ARW、佳能 CR3 / CR2、尼康 NEF、富士 RAF、松下 RW2、奥林巴斯 ORF、DNG、JPG（非索尼的 RAW 只用公开样片验证过），只在 M 系列芯片的 Mac 上跑，还没有苹果公证；连拍里最后留哪一张，仍然要你自己挑。
 - English: GuanYu is a free, open-source culling tool written by a bird photographer in the South Bay for their own shoots. Point it at a folder of 1,500–2,000 frames and,
   on your Mac, it finds the bird in each, names the species (11,172 species, reweighted by where and in which month you shot), checks eye and beak sharpness and whether the bird is in flight,
   groups bursts and gives 0–3 stars as a first pass. It keeps a life list, writes eBird import files, and puts stars and species keywords into Lightroom through XMP sidecars.
-  Today it reads Sony ARW, DNG and JPG only, runs only on Apple Silicon, is not notarized, and still leaves the final pick within a burst to you.
+  Today it reads Sony ARW, Canon CR3 / CR2, Nikon NEF, Fujifilm RAF, Panasonic RW2, Olympus ORF, DNG and JPG (non-Sony RAW checked on public samples only), runs only on Apple Silicon, is not notarized, and still leaves the final pick within a burst to you.
 
 ### 为什么这样定位
 
@@ -44,14 +44,14 @@ Hacker News / 开源圈不是用户，是放大器：带来 star 和技术反馈
 
 可以说：本地、不上传；找鸟、认种（按地点和月份）、眼嘴、飞版、连拍分组、初筛星级；鸟种清单、日历、地图；eBird、CSV；免费开源；实测速度和认种数字（带机器和口径）。
 v0.1.0 起再加：英文界面、Lightroom XMP 边车、按鸟种复制原片。
-必须同时说：只支持 Sony ARW / DNG / JPG；只支持 Apple Silicon + macOS 15+；未公证；公开版没有当地稀有度、非鸟淘汰较弱；部分模型仅限非商业。
-不说：「出片」、DxO、Lightroom 自动调色（主人的个人脚本）；当地稀有度（Mac 公开版没有）；「挑出最好的那张」「省 N 小时」；「最准」「唯一」；任何用户数、评价。
+必须同时说：非索尼的 RAW 只用公开样片验证过（松下、奥林巴斯不读对焦点）；只支持 Apple Silicon + macOS 15+；未公证；公开版没有美学分；部分模型仅限非商业。
+不说：「出片」、DxO、Lightroom 自动调色（主人的个人脚本）；当地稀有度的精确数字（公开版的表只用 CC0 / CC BY 记录，和作者本机的表不完全一样）；「挑出最好的那张」「省 N 小时」；「最准」「唯一」；任何用户数、评价。
 
 ### 要等的
 
 - **等 Canon / Nikon 支持发布**：大的英文论坛（Fred Miranda、BirdForum、DPReview 一类）、YouTube 评测作者、r/photography。这些地方的多数人用佳能、尼康，现在去只会收到「不支持我的相机」。
 - **等公证**：Product Hunt、少数派长文、任何需要「下载就能用」的地方。未公证在陌生人眼里像恶意软件，要先解决。
-- **等那四个文件的许可定下来**：才能说「当地稀有度」。
+- ~~等那四个文件的许可定下来~~：「清楚的鸟」判断和开放的稀有度表已发布，可以说「当地稀有度」；美学分仍未发布。
 
 ### 时间表
 
@@ -116,7 +116,7 @@ gh api repos/lincleejun/BirdCM/traffic/popular/referrers
   每次引用都带口径。远处小鸟会认错近似种（`docs/eval.md` 第 80–94 行），会有人截图来说，事先在 FAQ 里承认。
 - **和慧眼选鸟比**：内部测量里观羽的留片命中低于慧眼选鸟（`docs/stars.md` 第 231 行）。这个数字不要出现在任何公开帖子里，也不要说观羽更准；
   有人问就说「它们的方法我没研究，各自试试」。中文圈很多人是慧眼选鸟的用户，踩别人会招来反感。
-- **非鸟照片误报**：公开版 525 张兽类里 24.6% 被当成鸟（`docs/eval.md` 第 37 行），拍兽的人会碰到。
+- **非鸟照片误报**：旧公开版 525 张兽类里 24.6% 被当成鸟（没有「清楚的鸟」判断时，`docs/eval.md` 第五轮）；这一判断现在已发布，新公开版还没测。
 - **名字**：观羽 / GuanYu / BirdCM 三个名字。GuanYu 在英文里会被看成「关羽」，搜索也会撞；BirdCM 不好记、不说明是什么。见第 7 节。
 - **隐私宣称和联网功能**：说「照片不上传」可以；说「完全不联网」不行（模型下载、地图、地名、维基）。
 - **自我推广被删或封号**：Reddit 各版对自我推广有规则（见 `channels.md`），同一个帖子不要跨版重发，账号要有正常的参与记录。
@@ -146,7 +146,7 @@ gh api repos/lincleejun/BirdCM/traffic/popular/referrers
 | 按鸟种复制原片 | **否** | 是 | 同上 |
 | 英文界面 | **否** | 是 | 同上 |
 | 手动星级 | 否 | 是 | `docs/stars.md` 第 31 行；合并 `069c0c9` 在 v0.0.2 之后 |
-| 当地稀有度（Mac） | 否 | 否（表未发布） | `docs/eval.md` 第 11–13 行 |
+| 当地稀有度（Mac） | 是 | 是（开放表，CC0 / CC BY 记录） | `docs/eval.md` 第 11–13 行 |
 | 认种第一名 89.10% 严格 / 91.40% 规范，前五 94.65% / 97.04%（发布版，照片坐标） | | | `docs/eval.md` 第 29、31 行 |
 | 兽类被当成鸟：发布版 24.57%，完整版 5.14% | | | `docs/eval.md` 第 37 行 |
 | 4.29 张/秒（300 张实测），按此推算 1,947 张约 7.6 分钟（整批没计时），峰值约 4.5 GB（M4 Max 64 GB，Sony 33 MP ARW）；旧流水线整批实测 1,500 张 282.5 秒（第 56 行） | | | `docs/perf.md` 第 5–6、37、40、56 行 |

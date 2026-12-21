@@ -27,9 +27,9 @@
 >
 > What it doesn't do well, or at all:
 > - The stars. Against what I actually kept from two of my own shoots, picking the frame within a burst is still close to random. It's good at "no bird / blurred / which bursts matter", not at "this exact frame". Keys 0–3 fix it.
-> - Sony ARW, DNG and JPG only. Canon and Nikon RAW are in progress.
+> - Sony ARW, Canon CR3 / CR2, Nikon NEF, Fujifilm RAF, Panasonic RW2, Olympus ORF, DNG and JPG; I've used it mostly on Sony, the other brands only on public sample files (no focus point for Panasonic / Olympus).
 > - Apple Silicon and macOS 15+ only. Not notarized (no paid developer account), so Gatekeeper blocks the first launch; the release notes say how to open it.
-> - Four model/data files aren't published yet while I sort out their licences. Without them the public build has no local rarity, and on 525 mammal photos it keeps 24.6% as birds (5.1% with the full set).
+> - The aesthetic-score model isn't published yet while I sort out its licence, so the public build's stars have no aesthetic score. The rarity table it ships uses only CC0 / CC BY GBIF records.
 > - Code is MIT, but the eye/beak and flight heads are non-commercial (trained on CUB-200 and CC BY-NC photos), so it's not "free for any use".
 >
 > Network: a one-time ~0.8 GB model download from GitHub Releases (sha256-checked), map tiles when you open the map, place names with coordinates rounded to ~1 km, Wikipedia text on species pages. The model download is required once; the rest can be turned off; an update check exists and is off by default. Photos and paths are never sent.

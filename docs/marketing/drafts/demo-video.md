@@ -17,12 +17,12 @@
 | 38–45 s | 鸟种清单 → 日历 → 地图（地图图块要联网，录制时允许） | 鸟种清单、日历、地图 / Life list, calendar, map |
 | 45–53 s | 导出框：勾「写 XMP 边车」→ 确认框显示「新增 N 个」；切到 Lightroom，同一张照片带着星级和鸟名关键字 | 星级和鸟名写进 Lightroom，可撤回 / Stars and species into Lightroom, undoable |
 | 53–56 s | 导出 eBird 文件；ebird.org 导入页一闪（只拍导入页，不拍账号） | 导出 eBird 文件 / eBird import file |
-| 56–60 s | 结束卡：图标、名字、一行限制、仓库地址 | 免费开源 · Apple Silicon · macOS 15+ · 现支持 Sony ARW / DNG / JPG · github.com/lincleejun/BirdCM |
+| 56–60 s | 结束卡：图标、名字、一行限制、仓库地址 | 免费开源 · Apple Silicon · macOS 15+ · 支持索尼 / 佳能 / 尼康 / 富士 RAW、DNG、JPG · github.com/lincleejun/BirdCM |
 
 ## 不要出现在画面里
 
 - 「出片」按钮、DxO、成片目录（主人的个人脚本，不是产品功能）。录制前不要设置 `BIRDCM_PIPELINE`，确认首页没有「扫描完自动出片」。
-- 「当地少见 / 罕见」标签：主人本机有稀有度表，公开版没有。录制时用发布版配置（只用 `birdcm models fetch` 拿得到的 6 个文件，`docs/eval.md` 第 11–12 行），否则画面会多出用户拿不到的功能。
+- 「当地少见 / 罕见」标签：公开版现在有开放的稀有度表，但主人本机装的是未筛选的表，标签可能不同。录制时用发布版配置（只用 `birdcm models fetch` 拿得到的文件），否则画面会多出用户拿不到的东西（美学分）。
 - 主人的路径、用户名、邮箱、eBird 账号；照片 GPS 如果是主人家附近，要换地点或打码。
 - 「找出最好的那一张」这类说法。
 

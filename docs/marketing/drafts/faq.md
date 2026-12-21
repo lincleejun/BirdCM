@@ -14,8 +14,8 @@
 模型下好以后，断网也能扫描和认种。
 
 **支持哪些相机？**
-现在是 Sony ARW、DNG 和 JPG。Canon 和 Nikon 的 RAW 正在做，还没有发布。
-如果你用 Canon 或 Nikon，愿意给几张样片（一组连拍就够），请开一个 issue。
+现在是索尼 ARW、佳能 CR3 / CR2、尼康 NEF、富士 RAF、松下 RW2、奥林巴斯 ORF、DNG、JPG。作者主要用索尼；其他品牌只用公开样片验证过，松下、奥林巴斯不读对焦点，尼康单反取景器对焦没有对焦点。
+如果你用别的品牌，愿意给几张样片（一组连拍就够），请开一个 issue。
 在 Lightroom 里转出的 DNG 可以用，但比 ARW 慢（DNG 没有内嵌大图时要去马赛克，`docs/perf.md` 第 38 行：3.22 张/秒）。
 
 **我的 Mac 能用吗？**
@@ -48,9 +48,8 @@
 用键盘 0–3 改星，X 淘汰；手动星级在重新扫描后仍然保留。
 
 **为什么有些不是鸟的照片也被当成鸟？**
-公开下载的版本少了一个「框里有没有清楚的鸟」的判断（它的模型文件还在确认许可，没发布）。
-在 525 张兽类照片上，发布版有 24.6% 被当成鸟留下，作者本机的完整版是 5.1%（`docs/eval.md` 第 37 行）。
-同样没发布的还有本地稀有度表和美学模型头，所以 Mac 下载版不显示「当地少见」，星级里也少了美学分。
+「框里有没有清楚的鸟」的判断现在随公开版发布了。旧的公开版没有它时，525 张兽类照片里有 24.6% 被当成鸟留下，作者本机的完整版是 5.1%（`docs/eval.md` 第五轮）；新的公开版还没测。
+当地稀有度表也发布了（只用 GBIF 上 CC0 / CC BY 的记录）。还没发布的是美学模型头，所以星级里少了美学分。
 
 **免费吗？能用于商业工作吗？**
 免费，代码是 MIT。但模型各有许可（见 `NOTICE.md`）：眼/喙和飞行两个模型头**仅限非商业用途**；
@@ -75,8 +74,8 @@ OpenStreetMap tiles when you open the map; place names from Nominatim, sent coor
 an update check that is off by default. After the models are downloaded, scanning and identification work with no network.
 
 **Which cameras?**
-Sony ARW, DNG and JPG today. Canon and Nikon RAW is being worked on and is not released.
-If you shoot Canon or Nikon and can share a few sample frames (one burst is enough), please open an issue.
+Sony ARW, Canon CR3 / CR2, Nikon NEF, Fujifilm RAF, Panasonic RW2, Olympus ORF, DNG and JPG today. I use Sony; the other brands are checked on public sample files only, Panasonic / Olympus give no focus point and a Nikon DSLR focusing through the viewfinder records none.
+If you shoot another brand and can share a few sample frames (one burst is enough), please open an issue.
 DNGs exported from Lightroom work but are slower (no large embedded preview, so they are demosaiced: 3.22 photos/s, `docs/perf.md` line 38).
 
 **Will it run on my Mac?**
@@ -109,9 +108,8 @@ I compared them with what I actually kept from two of my own shoots: which frame
 Keys 0–3 set stars and X rejects; your own stars survive a rescan.
 
 **Why are some non-bird photos kept as birds?**
-The public build lacks one check ("is there a clear bird in the box"); its model file is waiting on a licence question and is not published.
-On 525 mammal photos, the public build keeps 24.6% as birds; the full build on my machine keeps 5.1% (`docs/eval.md` line 37).
-The local rarity tables and the aesthetic head are also unpublished, so the downloaded Mac app shows no "locally scarce" flags and its stars have no aesthetic score.
+The "is there a clear bird in the box" check now ships with the public build. Without it, the old public build kept 24.6% of 525 mammal photos as birds; the full build on my machine keeps 5.1% (`docs/eval.md`, round 5); the new public build has not been measured yet.
+The local rarity table ships too (CC0 / CC BY GBIF records only). The aesthetic head is still unpublished, so the stars have no aesthetic score.
 
 **Is it free? Can I use it for commercial work?**
 It costs nothing and the code is MIT. The models have their own licences (`NOTICE.md`): the eye/beak and flight heads are **non-commercial use only**,

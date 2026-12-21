@@ -14,14 +14,14 @@
 | 在哪算 | 本机；只有地图、地名、维基、更新检查（默认关）联网 | App Store 隐私标签「Data Not Collected」；网站没写是否本地 | 「Runs locally. Photos never leave your machine.」，另有可选的「Cloud Compute」和上传整次外拍的 Perch | 「models that run on mobile devices」 | 「Identification runs on your device.」 |
 | 开源 | 是（代码 MIT，部分模型仅限非商业） | 未核实（只在搜索摘要里见到 AGPL） | 是 | 未核实 | 未核实 |
 | 安装 | dmg **未公证**，首次打开要手动放行；iPhone 版未签名，要自己签 | App Store 一键装 | 网站下载（是否公证未核实） | App Store | App Store |
-| 相机 / 格式 | **Sony ARW、DNG、JPG**；Canon / Nikon 在做 | 未核实 | 未核实 | 未核实 | 未核实 |
+| 相机 / 格式 | **Sony ARW、Canon CR3 / CR2、Nikon NEF、Fuji RAF、松下 RW2、奥林巴斯 ORF、DNG、JPG**（非索尼只用公开样片验证过） | 未核实 | 未核实 | 未核实 | 未核实 |
 | 认种 | 11,172 种（AviList 2026），按地点和月份修正；只到属时会说 | 「10,000+ species with 97%+ accuracy」（他们自己的说法，口径不明）；按地区的 eBird 鸟种列表 | 「identifies the species」；是否按地点季节未写 | 「over 6,900 species」，用地点和日期 | 用地点帮助认种 |
 | 眼睛 / 清晰度 | 眼、嘴可见；头部清晰度；飞行 | 「SuperEyes bird eye localization」；飞版；读相机对焦点 | 「sharpest to blurriest」排序；眼睛未写 | 无 | 清晰度、头被挡、枝条挡住、眼神光 |
 | 打星 / 连拍 | 0–3 星初筛，连拍分组，手动改 | 1–3 星，连拍分组 | 按场景分组并排序 | 无 | Pick / Flag / Reject |
 | 鸟种清单、日历、地图 | 有 | 公开页没看到 | 公开页没看到 | 未核实 | 「lifers」 |
 | eBird | 导出 eBird Record Format 文件 | 按地区的 eBird 鸟种列表（用于认种，不是导出） | 公开页没看到 | 同属 Cornell，导出未核实 | 未核实 |
 | Lightroom | 写 XMP 边车（星级、鸟名关键字），可撤回（v0.1.0） | 写 EXIF / IPTC、「inside RAW files」；Lightroom 插件未核实 | 「written to your photo editor」 | 无 | 无 |
-| 稀有度 | IUCN；**当地稀有度表未发布**（Mac 公开版没有） | 「Global Rarity Index」（GBIF） | 未写 | 无 | 未写 |
+| 稀有度 | IUCN；当地稀有度（GBIF 里 CC0 / CC BY 的记录） | 「Global Rarity Index」（GBIF） | 未写 | 无 | 未写 |
 | 中文 | 中文界面，11,113 种有中文名（`NOTICE.md` 第 21 行） | 未核实（中文名「慧眼选鸟」，中文视频教程） | 未核实 | 未核实 | 未核实 |
 
 ## 2. 通用选片工具（不认鸟，但用户多）
@@ -51,11 +51,11 @@
 ## 4. 观羽输在哪里（营销不能躲开这些）
 
 - **安装**：未公证的 dmg、未签名的 ipa。慧眼选鸟在 Mac App Store 上一键安装；这是对陌生人来说最大的差距。
-- **相机**：只有 Sony ARW、DNG、JPG。佳能、尼康用户今天用不了 RAW。
+- **相机**：佳能、尼康、富士、松下、奥林巴斯的 RAW 能扫描了，但只用公开样片验证过；松下、奥林巴斯不读对焦点，尼康单反取景器对焦没有对焦点。
 - **平台**：只有 Apple Silicon + macOS 15+。慧眼选鸟和 Kestrel 都有 Windows。
 - **挑片本身**：作者拿自己两次拍摄的实际留片对比，有星照片里的留片只比随机多 0–40%，连拍里挑哪一张接近随机（`docs/stars.md` 第 235–237 行）。
   同一份测量里，观羽的命中数**低于**之前测过的慧眼选鸟和作者的旧工具（`docs/stars.md` 第 231 行，一次内部对比，样本两批，不对外引用；见 plan.md 风险）。
-- **公开版缺东西**：四个模型 / 数据文件未发布，所以没有当地稀有度，非鸟照片被当成鸟的比例从 5.1% 升到 24.6%（`docs/eval.md` 第 37 行）。慧眼选鸟写了 GBIF 稀有度。
+- **公开版缺东西**：只缺美学分模型（许可未定）。「清楚的鸟」判断和当地稀有度现在都发布了；旧公开版没有它们时，非鸟照片被当成鸟的比例是 24.6%（完整版 5.1%，`docs/eval.md` 第五轮），新公开版还没测。
 - **新、没人用过**：0 star、0 issue；别的工具有用户、有评测、有教程视频。
 - **许可**：眼/喙和飞行模型头仅限非商业，BirdNET 地理模型许可说法冲突。通用付费工具没有这种问题。
 

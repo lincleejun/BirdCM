@@ -24,7 +24,7 @@
 >
 > **Requirements and limits**
 > - Apple Silicon, macOS 15 or later
-> - Sony ARW, DNG, JPG (Canon / Nikon RAW in progress)
+> - Sony ARW, Canon CR3 / CR2, Nikon NEF, Fujifilm RAF, Panasonic RW2, Olympus ORF, DNG, JPG (non-Sony tested on public samples only)
 > - **Not notarized** (no paid developer account yet). macOS blocks the first launch; open it from System Settings → Privacy & Security → Open Anyway. The dmg is built from the public repo by GitHub Actions and ships with a sha256.
 > - Two model heads (eye/beak, flight) are non-commercial only; see NOTICE.md
 > - Stars are a first pass. Choosing the single best frame in a burst is still up to you.

@@ -17,7 +17,7 @@
 >
 > I'm looking for **three people with Sony cameras** (ARW files) and an Apple Silicon Mac on macOS 15 or newer to run it on one outing and tell me where it got things wrong. It's free and open source. It isn't notarized by Apple yet, so the first launch takes one extra click in System Settings; I'm happy to help in person.
 >
-> **Canon and Nikon shooters**: support for your RAW files is in progress. If you'd be willing to share one burst of sample files, or test later, reply and I'll get back to you when it's ready.
+> **Canon and Nikon shooters**: your RAW files can be scanned now, but I've only tested them on public sample files. If you'd be willing to try it on one outing, reply.
 >
 > Details: https://github.com/lincleejun/BirdCM
 > Reply here or write to [联系方式].
@@ -40,4 +40,4 @@
 ---
 
 注：地点（Alviso、Shoreline、Palo Alto Baylands）是举例，主人换成自己常去的点。
-「knows what's likely in Santa Clara County in that month」说的是地理模型按地点和月份修正鸟种，不是本地稀有度（Mac 公开版没有稀有度表）。
+「knows what's likely in Santa Clara County in that month」说的是地理模型按地点和月份修正鸟种，不是本地稀有度（Mac 公开版现在有稀有度表，但这句说的不是它）。

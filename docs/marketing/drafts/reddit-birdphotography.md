@@ -25,7 +25,7 @@
 > What it gets wrong, honestly:
 > - Distant small terns: it called some far-off Elegant Terns Royal Terns. On close birds it was fine. I fix those by hand.
 > - Picking *the* frame inside a burst. When I compared its stars with what I actually kept, it was close to random at that. It's useful for throwing out empty and blurred frames and folding bursts; the final pick is still mine.
-> - Sony ARW, DNG and JPG only for now. Canon and Nikon RAW support is in progress.
+> - Reads Sony ARW, Canon CR3 / CR2, Nikon NEF, Fujifilm RAF, Panasonic RW2, Olympus ORF, DNG and JPG; I shoot Sony, so the other brands are tested on public sample files only.
 > - Apple Silicon Macs, macOS 15+, and it isn't notarized yet, so macOS asks you to allow it the first time.
 >
 > It's free and open source: https://github.com/lincleejun/BirdCM
