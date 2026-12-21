@@ -26,7 +26,7 @@ let lang: Lang = initial();
 function apply() {
   if (typeof document === "undefined") return;
   document.documentElement.lang = lang === "zh" ? "zh-CN" : "en";
-  document.title = t("brand.title");                     // index.html carries the Chinese one until this runs
+  document.title = t("brand.title");                     // index.html sets the same before the app loads
 }
 
 export const getLang = (): Lang => lang;

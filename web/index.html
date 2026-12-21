@@ -1,9 +1,14 @@
 <!doctype html>
-<html lang="zh-CN">
+<html>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>观羽 · 桌面审片</title>
+<title>BirdCM</title>
+<script>/* the language before the app loads: the same choice as i18n.ts initial() */
+try { var l = localStorage.getItem("birdcm.lang"); } catch (e) {}
+if (l !== "zh" && l !== "en") l = /^zh/i.test(navigator.language || "") ? "zh" : "en";
+document.documentElement.lang = l === "zh" ? "zh-CN" : "en";
+document.title = l === "zh" ? "观羽 · 桌面审片" : "BirdCM · Desktop culling";</script>
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 </head>
 <body>
