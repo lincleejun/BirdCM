@@ -22,7 +22,7 @@ from birdcm.i18n import MSG, t
 
 from birdcm.geometry import SIZE, square
 
-RAW_EXT = {".arw", ".dng"}
+RAW_EXT = {".arw", ".dng", ".cr3", ".cr2", ".nef", ".raf", ".rw2", ".orf"}
 SCAN_EXT = RAW_EXT | {".jpg", ".jpeg"}
 FRAME = 2048            # detection / crop frame, long edge
 THUMB = 512
@@ -251,7 +251,10 @@ def full_jpeg(job: dict) -> bytes:
 TAGS = ["-Make", "-Model", "-LensModel", "-LensID", "-FocalLength#", "-FNumber#", "-ExposureTime#", "-ISO#",
         "-ExposureCompensation#", "-FocusMode", "-AFAreaMode", "-DateTimeOriginal", "-SubSecTimeOriginal",
         "-OffsetTimeOriginal", "-GPSLatitude#", "-GPSLongitude#", "-FocusLocation#", "-Orientation#",
-        "-SerialNumber", "-InternalSerialNumber", "-Rating#"]
+        "-SerialNumber", "-InternalSerialNumber", "-Rating#",
+        # other brands' AF point (af_point)
+        "-AFPointsInFocus", "-AFAreaXPositions#", "-AFAreaYPositions#", "-AFImageWidth#", "-AFImageHeight#",
+        "-AFAreaXPosition#", "-AFAreaYPosition#", "-FocusPixel#", "-ImageWidth#", "-ImageHeight#"]
 
 
 class ExifTool:
@@ -341,6 +344,38 @@ def shutter_text(t: float | None) -> str | None:
     return f"1/{round(1 / t)}" if t < 0.5 else f"{t:g}"
 
 
+def af_point(r: dict) -> tuple[float, float, float, float] | None:
+    """Canon, Nikon and Fujifilm AF fields -> (w, h, x, y) in the sensor frame (landscape, origin top left), or None:
+    manual focus, no point in focus, a field missing, another brand. Each mapping was checked on real landscape and
+    portrait samples (tests/test_raw_samples.py):
+    Canon: the AF points in focus (AFPointsInFocus) of AFAreaX/YPositions, centre-relative with y up, in an
+      AFImageWidth x AFImageHeight frame; several points in focus -> their mean.
+    Nikon: AFAreaX/YPosition in AFImageWidth x AFImageHeight (mirrorless, and DSLR live view); a DSLR's viewfinder
+      AF names a point (PrimaryAFPoint) without coordinates -> None.
+    Fujifilm: FocusPixel, in the frame of the embedded JPEG (ImageWidth x ImageHeight)."""
+    if str(r.get("FocusMode") or "").lower().startswith("manual"):
+        return None
+    make = str(r.get("Make") or "").lower()
+    try:
+        if make.startswith("canon"):
+            w, h = float(r["AFImageWidth"]), float(r["AFImageHeight"])
+            xs, ys = str(r["AFAreaXPositions"]).split(), str(r["AFAreaYPositions"]).split()
+            pts = [int(i) for i in str(r["AFPointsInFocus"]).split(",")]       # "(none)" -> ValueError
+            # ponytail: the mean of all points in focus; two subjects far apart would put it between them
+            x = w / 2 + sum(float(xs[i]) for i in pts) / len(pts)
+            y = h / 2 - sum(float(ys[i]) for i in pts) / len(pts)
+        elif make.startswith("nikon"):
+            w, h, x, y = (float(r[k]) for k in ("AFImageWidth", "AFImageHeight", "AFAreaXPosition", "AFAreaYPosition"))
+        elif make.startswith("fujifilm"):
+            x, y = (float(v) for v in str(r["FocusPixel"]).split())
+            w, h = float(r["ImageWidth"]), float(r["ImageHeight"])
+        else:
+            return None
+    except (KeyError, ValueError, TypeError, IndexError, ZeroDivisionError):
+        return None
+    return (w, h, x, y) if w > 0 and h > 0 and 0 < x < w and 0 < y < h else None      # 0 0: no point
+
+
 def parse_exif(r: dict) -> dict:
     make, model = str(r.get("Make") or "").strip(), str(r.get("Model") or "").strip()
     camera = model if model.lower().startswith(make.lower()) else " ".join(x for x in (make, model) if x)
@@ -358,7 +393,7 @@ def parse_exif(r: dict) -> dict:
     return {"camera": camera or None, "lens": lens, "focal_mm": _num(r.get("FocalLength")),
             "aperture": _num(r.get("FNumber")), "shutter": shutter_text(_num(r.get("ExposureTime"))),
             "iso": _num(r.get("ISO")), "ev": _num(r.get("ExposureCompensation")), "focus_mode": focus or None,
-            "taken_at": taken, "gps": gps, "focus_raw": r.get("FocusLocation"),
+            "taken_at": taken, "gps": gps, "focus_raw": r.get("FocusLocation") or af_point(r),
             # the body, not the model: two bodies of one model must not share bursts
             "camera_id": " ".join(str(x) for x in (model or None, r.get("SerialNumber") or r.get("InternalSerialNumber")) if x) or None,
             "orientation": int(_num(r.get("Orientation")) or 1),

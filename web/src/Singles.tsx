@@ -121,7 +121,7 @@ function Drop({ onFile, busy }: { onFile: (f: File) => void; busy: string }) {
     <div className={`drop${over ? " over" : ""}`} onDragOver={(e) => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)}
       onDrop={(e) => { e.preventDefault(); setOver(false); const f = e.dataTransfer.files[0]; if (f) onFile(f); }}>
       {busy ? <p role="status">{busy}</p> : <p>{t("singles.drop")}</p>}
-      <input ref={input} type="file" accept=".arw,.dng,.jpg,.jpeg,.png" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) onFile(f); e.target.value = ""; }} />
+      <input ref={input} type="file" accept=".arw,.cr3,.cr2,.nef,.raf,.rw2,.orf,.dng,.jpg,.jpeg,.png" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) onFile(f); e.target.value = ""; }} />
       <button className="btn primary" disabled={!!busy} onClick={() => input.current?.click()}>{t("singles.choose")}</button>
     </div>
   );
@@ -171,7 +171,7 @@ function Result({ rec, busy, err, catalogue, onBack, onAct, onDelete, onPick, on
       <div className="single-bar">
         <button className="btn link" onClick={onBack}>{t("singles.back")}</button>
         <div className="row">
-          <label className="btn">{t("singles.another")}<input type="file" accept=".arw,.dng,.jpg,.jpeg,.png" hidden onChange={(ev) => { const f = ev.target.files?.[0]; if (f) onPick(f); ev.target.value = ""; }} /></label>
+          <label className="btn">{t("singles.another")}<input type="file" accept=".arw,.cr3,.cr2,.nef,.raf,.rw2,.orf,.dng,.jpg,.jpeg,.png" hidden onChange={(ev) => { const f = ev.target.files?.[0]; if (f) onPick(f); ev.target.value = ""; }} /></label>
           <button className="btn" onClick={onDelete}>{t("singles.delete_record")}</button>
         </div>
       </div>

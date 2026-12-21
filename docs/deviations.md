@@ -307,3 +307,15 @@
   好片 = 不少于 `min_stars` 星（默认 1）；一种鸟的好片合计不少于 `min_photos` 张（默认 5）才复制，张数按所选的几次扫描合起来算。
   同一个文件被两次扫描列到时只算一次（取后一次）。先给出按鸟种的统计表（拍了、好片、大小、不够数的有哪些），确认后才复制；
   复制本身和上面是同一段代码。
+
+## 更多 RAW 格式和对焦点品牌（R6）
+
+- **扫描认 CR3、CR2、NEF、RAF、RW2、ORF**（`decode.RAW_EXT`），解码不变：先取内嵌全尺寸 JPEG，太小或没有才 demosaic。
+- **对焦点按品牌读**（`decode.af_point`），都换成和 Sony `FocusLocation` 一样的「传感器方向、左上原点」再走 `geometry.focus_point`：
+  佳能 `AFPointsInFocus` 指向的 `AFAreaX/YPositions`（以画面中心为原点、y 向上，在 `AFImageWidth × AFImageHeight` 里；多点取平均）；
+  尼康 `AFAreaX/YPosition`（无反和单反实时取景；单反取景器对焦只给点名、没有坐标，记为没有对焦点）；
+  富士 `FocusPixel`，坐标系是内嵌 JPEG 的 `ImageWidth × ImageHeight`（exiftool 没写，样片和各机型的中心默认值都对得上）。
+  手动对焦一律记为没有对焦点。Sony「距中心一个像素以内不可信」只对 Sony 用：佳能中央对焦点就在正中，是真的。
+  松下、奥林巴斯只解码，不读对焦点。
+- **样片**来自 raw.pixls.us（CC0），不进仓库；测试 `engine/tests/test_raw_samples.py` 用 `BIRDCM_RAW_SAMPLES` 指向它们，没有就跳过。
+  佳能 CR3 竖拍（R10）和尼康 Z 30 竖拍、富士 X-H2 / X100VI 竖拍在真实照片上验证过旋转；CR2 只有中央对焦点的竖拍样片，CR2 的偏心点和竖拍旋转靠和 CR3 同一套佳能字段。
