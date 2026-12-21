@@ -28,7 +28,7 @@ from birdcm import archive, config, decode, geo, library, models, places, stars
 from birdcm import i18n
 from birdcm.i18n import t
 from birdcm.pipeline import EQUIVALENT_DATA, EQUIVALENT_OLD_KEY, fingerprint, image_paths
-from birdcm.queue import Scheduler
+from birdcm.queue import Scheduler, failure
 from birdcm.store import Store
 
 WEB = Path(os.environ.get("BIRDCM_WEB_DIR") or Path(__file__).resolve().parents[2] / "web" / "dist")
@@ -392,10 +392,10 @@ def create_app(port: int = 8765, token: str | None = None, store: Store | None =
     def models_status():
         """ready = the files are here; engine = loading | ready | error (loaded in the background at start-up)."""
         st = models.status()
-        if st["ready"] and sched.state == "error" and (sched.load_error or "").startswith("FileNotFoundError"):
+        if st["ready"] and sched.state == "error" and (i18n.text(sched.load_error) or "").startswith("FileNotFoundError"):
             sched.retry()                              # the missing files were downloaded meanwhile: load, no click needed
-        return {**st, "exiftool": decode.ExifTool.available(), "engine_error": sched.engine_error,
-                "engine": sched.state, "load_error": sched.load_error}
+        return {**st, "exiftool": decode.ExifTool.available(), "engine_error": i18n.text(sched.engine_error),
+                "engine": sched.state, "load_error": i18n.text(sched.load_error)}
 
     @api.post("/api/models/retry")
     def models_retry():
@@ -459,7 +459,7 @@ def create_app(port: int = 8765, token: str | None = None, store: Store | None =
 
     @api.get("/api/scans")
     def list_scans(all: bool = False):
-        return store.scans(every=all)
+        return [local(s) for s in store.scans(every=all)]
 
     @api.get("/api/scans/{sid}")
     def snapshot(sid: int):
@@ -470,7 +470,7 @@ def create_app(port: int = 8765, token: str | None = None, store: Store | None =
             with contextlib.suppress(Exception):   # reasons stored as Chinese sentences (before R8): re-rated once, as codes
                 sched.rerate_now(sid)
             snap = store.snapshot(sid, slim_results=True)
-        snap["photos"] = [local(p) for p in snap["photos"]]
+        snap["photos"], snap["scan"] = [local(p) for p in snap["photos"]], local(snap["scan"])
         # plain JSON already: json.dumps directly (FastAPI's encoder walk was 2/3 of a 5,000-photo snapshot)
         return Response(json.dumps({**snap, **store.related(sid), "stale": is_stale(snap["scan"])}, ensure_ascii=False,
                                    separators=(",", ":")),
@@ -510,7 +510,7 @@ def create_app(port: int = 8765, token: str | None = None, store: Store | None =
                 evs = await run_in_threadpool(store.events_after, sid, cursor)
                 for e in evs:
                     cursor = e["n"]
-                    yield sse({**e, "data": local(e["data"])} if e["kind"] == "photo" else e)
+                    yield sse({**e, "data": local(e["data"])} if e["kind"] in ("photo", "scan") else e)
                 if evs:
                     quiet = time.monotonic()
                     continue
@@ -869,7 +869,7 @@ def create_app(port: int = 8765, token: str | None = None, store: Store | None =
         def failed(f):
             # the stored result, region and boxes stay one consistent set (the last success); only the error is new (Codex I6)
             if (e := f.exception()) is not None:
-                store.update_single(sid, error=f"{type(e).__name__}: {e}"[:500])
+                store.update_single(sid, error=failure(e))
         try:
             f = sched.submit(job)
             f.add_done_callback(failed)
@@ -956,7 +956,7 @@ def create_app(port: int = 8765, token: str | None = None, store: Store | None =
 
     @api.get("/api/singles")
     def list_singles():
-        return [{k: r[k] for k in ("id", "name", "created_at", "region", "subject", "error")} |
+        return [{k: r[k] for k in ("id", "name", "created_at", "region", "subject")} | {"error": i18n.text(r["error"])} |
                 {"result": local(slim_result(r["result"], r["subject"])), "stale": single_stale(r)} for r in store.singles()]
 
     @api.get("/api/singles/{sid}")
@@ -1024,7 +1024,7 @@ def create_app(port: int = 8765, token: str | None = None, store: Store | None =
 
     def page(offset: int, limit: int) -> tuple[int, int]:
         if offset < 0 or not 1 <= limit <= 100:
-            raise HTTPException(422, "offset ≥ 0，limit 1–100")
+            raise HTTPException(422, t("app.page"))
         return offset, limit
 
     @api.get("/api/library/summary")

@@ -59,6 +59,20 @@ def location(v):
     return v
 
 
+def message(v):
+    """A stored message (a scan's or single's error): a code (i18n.R, as JSON) or, for older rows, a sentence."""
+    if isinstance(v, str) and v.startswith("["):
+        try:
+            return json.loads(v)
+        except ValueError:
+            return v
+    return v
+
+
+def encode(v):
+    return json.dumps(v, ensure_ascii=False) if isinstance(v, list) else v
+
+
 def present(v):
     """A stored result as shown today: Chinese names from the current table, and no IUCN category anywhere when it is
     switched off (BIRDCM_IUCN=0) — old batch, single and export results included (Codex I7)."""
@@ -165,7 +179,7 @@ class Store:
 
     def _scan_event(self, db, scan_id: int) -> None:
         r = db.execute("SELECT state, error FROM scan WHERE id = ?", (scan_id,)).fetchone()
-        self._event(db, scan_id, "scan", {"state": r["state"], "error": r["error"], "counts": self._counts(db, scan_id)})
+        self._event(db, scan_id, "scan", {"state": r["state"], "error": message(r["error"]), "counts": self._counts(db, scan_id)})
 
     def _photo_event(self, db, photo_id: int) -> None:
         r = db.execute(f"SELECT scan_id, {PHOTO_COLS} FROM photo WHERE id = ?", (photo_id,)).fetchone()
@@ -203,6 +217,7 @@ class Store:
             d = dict(r)
             d["ratio"] = json.loads(d["ratio"])
             d["region"] = location(d["region"])
+            d["error"] = message(d["error"])
             key = (d["folder"], d["recursive"])
             if key in seen:
                 seen[key]["previous"].append(d["id"])
@@ -240,6 +255,7 @@ class Store:
         d = dict(r)
         d["ratio"] = json.loads(d["ratio"])
         d["region"] = location(d["region"])
+        d["error"] = message(d["error"])
         return d
 
     def state(self, scan_id: int) -> str | None:
@@ -259,16 +275,17 @@ class Store:
             scan = dict(s)
             scan["ratio"] = json.loads(scan["ratio"])
             scan["region"] = location(scan["region"])
+            scan["error"] = message(scan["error"])
             scan["counts"] = self._counts(db, scan_id)
             return {"scan": scan, "photos": rows, "cursor": cursor}
         finally:
             db.execute("COMMIT")
 
-    def set_state(self, scan_id: int, new: str, *, when: tuple[str, ...] | None = None, error: str | None = None) -> bool:
+    def set_state(self, scan_id: int, new: str, *, when: tuple[str, ...] | None = None, error: str | list | None = None) -> bool:
         """Compare-and-set: change the state only from one of `when` (any when None). True if it changed."""
         def go(db):
             old = db.execute("SELECT state FROM scan WHERE id = ?", (scan_id,)).fetchone()
-            q, args = "UPDATE scan SET state = ?, error = ? WHERE id = ?", [new, error, scan_id]
+            q, args = "UPDATE scan SET state = ?, error = ? WHERE id = ?", [new, encode(error), scan_id]
             if when:
                 q += f" AND state IN ({','.join('?' * len(when))})"
                 args += list(when)
@@ -529,6 +546,7 @@ class Store:
         d["boxes"] = json.loads(d["boxes"]) if d["boxes"] else None
         d["region"] = location(d["region"])
         d["correction"] = json.loads(d["correction"]) if d.get("correction") else None
+        d["error"] = message(d["error"])
         return d
 
     def add_single(self, stored: str, name: str, region) -> int:
@@ -540,7 +558,7 @@ class Store:
         reg = f.get("region")
         cols = {"region": json.dumps(reg, ensure_ascii=False) if isinstance(reg, dict) else reg, "boxes": json.dumps(f["boxes"]) if f.get("boxes") is not None else None,
                 "subject": f.get("subject"), "result": json.dumps(f["result"], ensure_ascii=False) if f.get("result") else None,
-                "error": f.get("error"), "fp": f.get("fp"),
+                "error": encode(f.get("error")), "fp": f.get("fp"),
                 "correction": json.dumps(f["correction"], ensure_ascii=False) if f.get("correction") is not None else None}
         keys = [k for k in cols if k in f]
         if keys:
