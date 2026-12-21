@@ -5,14 +5,15 @@ root=Path(__file__).resolve().parents[1]
 source=Path(os.environ['MODEL_SOURCE']) if os.environ.get('MODEL_SOURCE') else None
 rarity=Path(os.environ['RARITY_SOURCE']) if os.environ.get('RARITY_SOURCE') else None
 if not rarity or not rarity.is_file():
-    raise SystemExit('Unreleased global rarity table is required: set RARITY_SOURCE or pass argument 2 (rarity-global.sqlite).')
+    raise SystemExit('The open global rarity table is required: set RARITY_SOURCE or pass argument 2 (rarity-global-open.sqlite, bioclip-bird release v0.1.0).')
 def digest(p):
     h=hashlib.sha256()
     with p.open('rb') as f:
         for b in iter(lambda:f.read(1024*1024),b''): h.update(b)
     return h.hexdigest()
-if digest(rarity)!='f2eff2f41e0bfa5faad0cf70151f66eec64246a7193f81dadba827bb89f54e66':
-    raise SystemExit('rarity-global.sqlite SHA256 does not match the reviewed global table.')
+# the open table: CC0 / CC BY 4.0 GBIF records only (bioclip-bird release/DATA-LICENSE.md), same as models.toml
+if digest(rarity)!='fe7a87f897fbfe7b5c15e68df64efda497e0b5fd00b6a3414df1d0aba8e56737':
+    raise SystemExit('RARITY_SOURCE SHA256 does not match the open global table (rarity-global-open.sqlite).')
 staging=root/'build/model-source'; staging.mkdir(parents=True,exist_ok=True)
 out=root/'Models'; out.mkdir(exist_ok=True)
 manifest=json.loads((root/'tools/model-assets.json').read_text())
@@ -42,6 +43,15 @@ for name in ['BioCLIP','Detector','Heads']:
 for a in manifest:
     if '.mlpackage/' not in a['path']:shutil.copyfile(staging/a['path'],out/a['path'])
 shutil.copyfile(rarity,out/'rarity-global.sqlite')
+# The open table has no cn_protected table (Rarity.swift reads China's protection grade from it; the engine reads the
+# same list from engine/birdcm/data/cn_protected_birds.tsv): add it from that file.
+tsv=root.parent/'engine/birdcm/data/cn_protected_birds.tsv'
+rows=[l.split('\t') for l in tsv.read_text().splitlines() if l and not l.startswith('#')][1:]
+with sqlite3.connect(out/'rarity-global.sqlite') as db:
+    db.execute('CREATE TABLE IF NOT EXISTS cn_protected(scientific TEXT PRIMARY KEY, grade INTEGER)')
+    db.executemany('INSERT OR REPLACE INTO cn_protected VALUES(?,?)',[(a,int(b)) for a,b in rows])
+    db.commit()
+shutil.copyfile(rarity.with_name('DATA-LICENSE.md'),out/'rarity-DATA-LICENSE.md')   # the pack's notice travels with it
 if os.environ.get('BIRDCM_BUNDLE_IUCN','1').lower() in ('0','no','false'):
     with sqlite3.connect(out/'rarity-global.sqlite') as db:
         db.execute("UPDATE species SET iucn=NULL")

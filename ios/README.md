@@ -8,13 +8,13 @@ SwiftUI / iOS 17+，`cc.outman.birdcm`，无第三方 iOS 运行库。地点现�
 
 ## 获取完整资源
 
-在仓库根目录执行；以下本地路径是本机现有发布构建，不修改它们。其他机器修改环境变量。只有未发布的全球稀有度表必须由本地路径提供，缺失或 SHA 不符直接失败；公开资源按 `tools/model-assets.json` 中的发布 URL 与固定 SHA 获取。`MODEL_SOURCE` 和 `GEO_SOURCE` 可复用已有、同 SHA 的文件，缺少的公开文件才联网下载。
+在仓库根目录执行；以下本地路径是本机现有发布构建，不修改它们。其他机器修改环境变量。全球稀有度表（开放版 `rarity-global-open.sqlite`，只含 CC0 / CC BY GBIF 记录，bioclip-bird release v0.1.0，同目录要有它的 `DATA-LICENSE.md`）必须由本地路径提供，缺失或 SHA 不符直接失败；构建时把它复制成 `Models/rarity-global.sqlite`，补上 `cn_protected` 表（来自 `engine/birdcm/data/cn_protected_birds.tsv`）；公开资源按 `tools/model-assets.json` 中的发布 URL 与固定 SHA 获取。`MODEL_SOURCE` 和 `GEO_SOURCE` 可复用已有、同 SHA 的文件，缺少的公开文件才联网下载。
 
 ```sh
 export DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer
 export MODEL_SOURCE=/Users/outman/workspace/personal/bioclip-bird/mobile/build
 export GEO_SOURCE='/Users/outman/Library/Caches/BirdCM/models/BirdNET+_Geomodel_V3.0.4_Global_14K_FP32.onnx'
-export RARITY_SOURCE=/Users/outman/workspace/personal/bioclip-bird/release/rarity-global.sqlite
+export RARITY_SOURCE=/Users/outman/workspace/personal/bioclip-bird/release/rarity-global-open.sqlite
 ios/tools/fetch_models.sh
 ```
 
