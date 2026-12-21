@@ -268,7 +268,7 @@ export const RESULTS = {
   "results.compare": ["并排对比", "Compare"],
   "results.clear_selection": ["取消选择（Esc）", "Clear selection (Esc)"],
   "results.empty": ["没有符合条件的照片。", "No photos match."],
-  "results.empty_folder": ["这个文件夹里没有 ARW、DNG 或 JPG 照片。", "This folder has no ARW, DNG or JPG photos."],
+  "results.empty_folder": ["这个文件夹里没有 RAW（ARW、CR3、CR2、NEF、RAF、RW2、ORF、DNG）或 JPG 照片。", "This folder has no RAW (ARW, CR3, CR2, NEF, RAF, RW2, ORF, DNG) or JPG photos."],
   "results.export_hint": ["表格和 eBird 文件存到你选的位置；只有「写 XMP 边车」会在照片文件夹里写 .xmp，要你点头，可撤回。网页报告以后再做。", "Tables and eBird files are saved where you choose; only “Write XMP sidecars” writes .xmp files into the photo folder, after you confirm, and it can be undone. A web report comes later."],
   "results.mk_none": ["这张没有", "none here"],
   "results.colon_reason": ["：{r}", ": {r}"],

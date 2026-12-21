@@ -11,17 +11,19 @@ SIZE = 224              # tower input
 AF_NEAR = 0.03          # focus point within 3 % of the long side of a box picks that box
 
 
-def focus_point(raw: str | None, orientation: int) -> tuple[float, float] | None:
-    """Sony FocusLocation "W H X Y" (sensor frame, landscape) -> normalised upright (x, y), or None when it
-    cannot be trusted: missing, malformed, outside its frame, or the centre default exiftool documents for
-    "no focus location" (within one pixel of W/2, H/2)."""
+def focus_point(raw: str | tuple | None, orientation: int) -> tuple[float, float] | None:
+    """Sony FocusLocation "W H X Y" (a str), or another brand's AF point (w, h, x, y) (a tuple, decode.af_point), both
+    in the sensor frame (landscape, origin top left) -> normalised upright (x, y), or None when it cannot be trusted:
+    missing, malformed, outside its frame, or, for Sony only, the centre default exiftool documents for "no focus
+    location" (within one pixel of W/2, H/2). Another brand's centre is a real AF point (Canon's centre point)."""
+    sony = isinstance(raw, str)
     try:
-        w, h, x, y = (float(v) for v in str(raw).split())
+        w, h, x, y = (float(v) for v in (raw.split() if sony else raw))
     except (TypeError, ValueError):
         return None
     if w <= 0 or h <= 0 or not (0 <= x <= w and 0 <= y <= h):
         return None
-    if abs(x - w / 2) <= 1 and abs(y - h / 2) <= 1:
+    if sony and abs(x - w / 2) <= 1 and abs(y - h / 2) <= 1:
         return None
     u, v = x / w, y / h
     return {1: (u, v), 2: (1 - u, v), 3: (1 - u, 1 - v), 4: (u, 1 - v), 5: (v, u), 6: (1 - v, u), 7: (1 - v, 1 - u),

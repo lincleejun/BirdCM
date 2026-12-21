@@ -216,7 +216,7 @@ export const LIBRARY = {
   "singles.no_place": ["地点未记录", "No place recorded"],
   "singles.delete_label": ["删除这条记录（{name}）", "Delete this record ({name})"],
   "singles.delete": ["删除", "Delete"],
-  "singles.drop": ["把一张 ARW、DNG、JPG 或 PNG 拖到这里", "Drop an ARW, DNG, JPG or PNG here"],
+  "singles.drop": ["把一张 RAW、JPG 或 PNG 拖到这里", "Drop a RAW, JPG or PNG here"],
   "singles.choose": ["选择照片", "Choose photo"],
   "singles.back": ["‹ 历史", "‹ History"],
   "singles.another": ["再选一张", "Choose another"],

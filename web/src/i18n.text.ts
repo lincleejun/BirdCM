@@ -152,7 +152,7 @@ export const M = {
   "setup.no_exiftool": ["找不到 exiftool，拍摄信息和对焦点会是空的。运行 ", "exiftool not found: shooting info and focus points will be empty. Run "],
   "setup.no_exiftool_after": [" 安装。", " to install it."],
   "setup.folder": ["照片文件夹", "Photo folder"],
-  "setup.folder_ph": ["/Volumes/… · ARW、DNG、JPG", "/Volumes/… · ARW, DNG, JPG"],
+  "setup.folder_ph": ["/Volumes/… · RAW、JPG", "/Volumes/… · RAW, JPG"],
   "setup.pick": ["选择文件夹", "Choose folder"],
   "setup.subfolders": ["包含子文件夹", "Include subfolders"],
   "setup.place": ["拍摄地点", "Where they were taken"],

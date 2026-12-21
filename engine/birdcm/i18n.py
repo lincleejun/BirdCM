@@ -154,7 +154,7 @@ MSG: dict[str, tuple[str, str]] = {
     "app.content_length": ("需要 Content-Length", "Content-Length is required"),
     "app.upload_too_big": ("照片超过 {mb} MB", "The photo is over {mb} MB"),
     "app.no_upload": ("没有收到照片", "No photo received"),
-    "app.upload_type": ("只支持 ARW、DNG、JPG、PNG", "Only ARW, DNG, JPG and PNG are supported"),
+    "app.upload_type": ("只支持 RAW（ARW、CR3、CR2、NEF、RAF、RW2、ORF、DNG）、JPG、PNG", "Only RAW (ARW, CR3, CR2, NEF, RAF, RW2, ORF, DNG), JPG and PNG are supported"),
     "app.bad_region": ("位置格式不对", "Invalid location format"),
     "app.upload_name": ("照片", "photo"),
     "app.no_bird": ("没有这只鸟", "No such bird"),
