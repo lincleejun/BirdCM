@@ -5,8 +5,10 @@
 # at revision cfd3195ba4ea9592eec887ded089f4c08eff231d is all defaults plus four values, inlined in detect.py,
 # and the one prompt "a bird" is pre-tokenised there (see docs/deviations.md). Nothing is fetched at run time.
 #
-# Two rarity tables: the global one (ISO 3166 codes, its own point -> region shapes) replaces the US / CA / CN one when
-# installed; either may be absent. Installing the global table changes the fingerprint: scans made before go stale.
+# Rarity tables: a global one (ISO 3166 codes, its own point -> region shapes) replaces the US / CA / CN one when
+# installed; any may be absent. Two files fill the global role: the unfiltered table (not released) and the open one
+# (CC0 / CC BY GBIF records only, released); the first of them that is here is used (models.paths), the other is
+# "superseded" and not fetched. Installing a global table changes the fingerprint: scans made before go stale.
 
 [detector]
 use = "owlv2-int8"
@@ -54,12 +56,11 @@ license = "non-commercial only (bioclip-bird-heads WEIGHTS-LICENSE.md)"
 [[file]]
 name    = "clear.safetensors"
 optional = true   # the app runs without it (see models.OPTIONAL_EFFECT)
-released = false  # not published yet: its url answers 404
 role    = "clear"
 url     = "https://github.com/lincleejun/bioclip-bird-heads/releases/download/v0.1.0/clear.safetensors"
 sha256  = "d105665ac6ae8f9ded3480af00c9d85b628d13d61c9f3219f3d96cfee109bd8a"
 bytes   = 12684
-license = "CC BY attribution for its CC BY training photos (clear-training-photos.csv); no non-commercial limit"
+license = "CC BY attribution for its CC BY training photos (clear-training-photos.csv and CLEAR-WEIGHTS-LICENSE.md, published beside it); no non-commercial limit"
 
 [[file]]
 name    = "aesthetic.safetensors"
@@ -99,3 +100,12 @@ url     = "https://github.com/lincleejun/bioclip-bird/releases/download/v0.1.0/r
 sha256  = "f2eff2f41e0bfa5faad0cf70151f66eec64246a7193f81dadba827bb89f54e66"
 bytes   = 55345152
 license = "GBIF.org record counts (cite GBIF.org, accessed 2026-11-18); IUCN Red List categories (GBIF-published checklist doi:10.15468/0qnb58, CC BY 4.0; column not read, the engine uses birdcm/data/iucn.csv); Natural Earth 5.1.1 shapes (public domain); 0.5° grid counts for US and CN (bioclip-bird distill/rarity_grid.py, accessed 2026-11-19); 国家重点保护野生动物名录 2021 birds"
+
+[[file]]
+name    = "rarity-global-open.sqlite"
+optional = true   # the app runs without it (see models.OPTIONAL_EFFECT)
+role    = "rarity-global"
+url     = "https://github.com/lincleejun/bioclip-bird/releases/download/v0.1.0/rarity-global-open.sqlite"
+sha256  = "fe7a87f897fbfe7b5c15e68df64efda497e0b5fd00b6a3414df1d0aba8e56737"
+bytes   = 51507200
+license = "CC BY 4.0 compilation of CC0 1.0 / CC BY 4.0 GBIF.org occurrence records (queried 2026-11-20); attribution: GBIF.org and the data publishers in gbif-sources.csv, terms in DATA-LICENSE.md, both published beside it; IUCN categories CC BY 4.0 (column not read); Natural Earth shapes public domain"
