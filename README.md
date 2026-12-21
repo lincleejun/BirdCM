@@ -63,7 +63,7 @@
 ## 需要什么
 
 - Apple Silicon 的 Mac（M1 或更新），macOS 15 或更高。不支持 Intel Mac。
-- 磁盘空间约 2 GB：应用装好约 1.2 GB，第一次使用下载模型约 0.83 GB。还要留一些给缩略图和预览。
+- 磁盘空间约 2 GB：应用装好约 1.2 GB，第一次使用下载模型约 0.88 GB。还要留一些给缩略图和预览。
 - 第一次下载模型需要联网。之后识别不需要网络。
 - iPhone 版：iOS 17 或更高。
 
@@ -250,7 +250,7 @@ Interface language: Simplified Chinese or English. The web page follows the brow
 ## Requirements
 
 - A Mac with Apple Silicon (M1 or newer), macOS 15 or later. Intel Macs are not supported.
-- About 2 GB of disk: about 1.2 GB for the installed app and about 0.83 GB of models downloaded on first use, plus room for thumbnails and previews.
+- About 2 GB of disk: about 1.2 GB for the installed app and about 0.88 GB of models downloaded on first use, plus room for thumbnails and previews.
 - Internet for the first model download. Identification needs no network after that.
 - iPhone: iOS 17 or later.
 
