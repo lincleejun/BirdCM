@@ -1,6 +1,7 @@
 """Queue with a fake pipeline: stop / resume, crash recovery at each state, reuse by fingerprint, edge cases."""
 import pytest
 
+from birdcm.i18n import text
 from birdcm.queue import Scheduler
 from birdcm.store import Store
 
@@ -188,7 +189,7 @@ def test_fatal_engine_error_fails_scan_not_photos(store):
     s = Scheduler(store, lambda: FakeEngine(explode_after=2))
     assert s.run_once() is False
     snap = store.snapshot(sid)
-    assert snap["scan"]["state"] == "failed" and "GPU gone" in snap["scan"]["error"]
+    assert snap["scan"]["state"] == "failed" and "GPU gone" in text(snap["scan"]["error"])
     assert [p["state"] for p in snap["photos"]] == ["done"] * 2 + ["queued"] * 4
     store.resume(sid)
     s.engine = FakeEngine()
@@ -259,7 +260,7 @@ def test_bad_stored_star_settings_fail_that_scan_only(store):
     good = mk(store, 2)
     s = Scheduler(store, FakeEngine)
     s.run_until_idle()
-    assert store.state(bad) == "failed" and "标星出错" in store.scan(bad)["error"]
+    assert store.state(bad) == "failed" and "标星出错" in text(store.scan(bad)["error"])
     assert store.state(good) == "completed"
 
 

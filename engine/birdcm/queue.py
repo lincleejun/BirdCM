@@ -12,9 +12,18 @@ import traceback
 from collections.abc import Callable
 from concurrent.futures import Future
 
-from birdcm.i18n import t
+from birdcm import i18n
+from birdcm.i18n import R
+
 from birdcm import decode, stars
 from birdcm.store import Store
+
+
+def failure(e: Exception) -> list:
+    """An exception as a stored message (i18n.R): its type and its text, the text in the reader's language when the
+    exception carries a code (e.msg, e.g. models.require); rendered by i18n.text."""
+    m = getattr(e, "msg", None)                       # only ours is a code: ImportError, JSONDecodeError... have a str .msg
+    return R("queue.failure", kind=type(e).__name__, e=m if isinstance(m, list) else str(e)[:500])
 
 
 class Scheduler:
@@ -34,11 +43,13 @@ class Scheduler:
         if self.engine is not None:
             return self.engine
         if self.state == "error":
-            raise RuntimeError(self.load_error)
+            err = RuntimeError(i18n.text(self.load_error))
+            err.msg = self.load_error
+            raise err
         try:
             eng = self.engine_factory()
         except Exception as e:
-            self.load_error, self.state = f"{type(e).__name__}: {e}"[:500], "error"
+            self.load_error, self.state = failure(e), "error"     # a code: rendered per request (app.py)
             raise
         if hasattr(eng, "warm"):
             try:
@@ -133,9 +144,9 @@ class Scheduler:
                 self.store.commit(it["id"], res, err, fp)
         except Exception as e:  # noqa: BLE001 - a fatal engine error pauses this scan as failed, never marks photos bad
             traceback.print_exc()
-            self.engine_error = f"{type(e).__name__}: {e}"
+            self.engine_error = failure(e)
             self.store.requeue_working(sid)
-            self.store.set_state(sid, "failed", error=self.engine_error[:500])
+            self.store.set_state(sid, "failed", error=self.engine_error)
             return False                                          # don't spin on a broken engine
         self.store.requeue_working(sid)                            # decodes dropped by a stop go back to the queue
         if self._quit.is_set():
@@ -160,7 +171,7 @@ class Scheduler:
                 rating = self._rate(sid, scan["ratio"])
             except Exception as e:  # noqa: BLE001
                 traceback.print_exc()
-                self.store.set_state(sid, "failed", error=t("queue.rating_failed", e=f"{type(e).__name__}: {e}")[:500])
+                self.store.set_state(sid, "failed", error=R("queue.rating_failed", e=failure(e)))
                 return
             if self.store.write_rating(sid, rating, complete=True, ratio=scan["ratio"]):
                 return

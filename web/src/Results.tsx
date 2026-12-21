@@ -117,7 +117,24 @@ function withFix(p: PhotoRow): PhotoRow {
 }
 
 // ---------- export ----------
-function exportRow(p: PhotoRow) {
+// English page: a region's English name, as PlaceName shows it (/api/places/name); keyed "code|label". Chinese page: none.
+async function placeNames(rows: PhotoRow[]): Promise<Map<string, string>> {
+  const out = new Map<string, string>();
+  if (getLang() !== "en") return out;
+  const want = new Set<string>();
+  for (const p of rows) {
+    const g = p.result?.region;
+    if (g && g.source !== "photo" && g.name) want.add(`${g.code ?? ""}|${g.name}`);
+  }
+  await Promise.all([...want].map(async (k) => {
+    const [code, label] = [k.slice(0, k.indexOf("|")), k.slice(k.indexOf("|") + 1)];
+    const r = await get<{ label: string | null }>(`/api/places/name?code=${encodeURIComponent(code)}&label=${encodeURIComponent(label)}`).catch(() => null);
+    if (r?.label) out.set(k, r.label);
+  }));
+  return out;
+}
+
+function exportRow(p: PhotoRow, places = new Map<string, string>()) {
   const r = p.result, e = r?.exif, s = r?.species, l = s?.level === "species" ? s.label : null;
   return {
     文件: p.file, 路径: p.path, 状态: p.state === "failed" ? t("results.v_failed") : p.state === "done" ? t("results.v_done") : t("results.row_unscanned"), 错误: p.error ?? "",
@@ -135,7 +152,7 @@ function exportRow(p: PhotoRow) {
     稀有度: rarityText(r?.rarity?.label), 稀有度地区: r?.rarity?.region ?? "", IUCN: r?.rarity?.iucn ?? "", 连拍组: p.burst_group ?? "", 组内排名: p.burst_rank ?? "", 连拍组张数: p.burst_size ?? "",
     相机: e?.camera ?? "", 镜头: e?.lens ?? "", 焦距毫米: e?.focal_mm ?? "", 光圈: e?.aperture ?? "", 快门秒: e?.shutter ?? "", ISO: e?.iso ?? "",
     曝光补偿EV: e?.ev ?? "", 对焦模式: e?.focus_mode ?? "", 拍摄时间: e?.taken_at ?? "", 拍摄时间显示: e?.taken_at ? fmtTime(e.taken_at) : "",
-    地区: r?.region.source === "photo" ? `GPS ${r.region.gps!.map((v) => v.toFixed(5)).join(", ")}` : r?.region.name ?? "",
+    地区: r?.region.source === "photo" ? `GPS ${r.region.gps!.map((v) => v.toFixed(5)).join(", ")}` : places.get(`${r?.region.code ?? ""}|${r?.region.name}`) ?? r?.region.name ?? "",
     地区来源: r?.region.source === "photo" ? t("results.v_from_photo") : r?.region.source === "scan" ? t("results.v_from_scan") : "",
     修正用的位置: r?.region.prior ? `${r.region.prior.lat}, ${r.region.prior.lon}` : "",
     位置来源: r?.region.prior ? priorSrc(r.region.prior.source) : t("results.v_no_place"), 拍摄周: r?.region.prior?.week ?? "",
@@ -724,8 +741,8 @@ export default function Results({ scanId, onBack, onOpen, catalogue, brand, nav 
       <dialog ref={exportRef} aria-labelledby="e-title" style={{ maxWidth: 760 }} onClose={() => setExportOpen(false)}>
         <div className="dlg-head"><h3 id="e-title">{t("results.export")}</h3><button className="btn" onClick={() => exportRef.current?.close()}>{t("viewer.close")}</button></div>
         {exportOpen && <ExportDialog scanId={scanId} photos={photos} view={view} onClose={() => exportRef.current?.close()}
-          saveTable={(rows, kind) => kind === "csv" ? save(t("results.export_name") + ".csv", csv(rows.map(exportRow)), "text/csv")
-            : save(t("results.export_name") + ".json", JSON.stringify(rows.map(exportRow), null, 2), "application/json")} />}
+          saveTable={(rows, kind) => void placeNames(rows).then((pl) => kind === "csv" ? save(t("results.export_name") + ".csv", csv(rows.map((p) => exportRow(p, pl))), "text/csv")
+            : save(t("results.export_name") + ".json", JSON.stringify(rows.map((p) => exportRow(p, pl)), null, 2), "application/json"))} />}
         <p className="hint" style={{ margin: "0 16px 14px" }}>{t("results.export_hint")}</p>
       </dialog>
     </section>

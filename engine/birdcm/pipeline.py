@@ -257,7 +257,9 @@ class Engine:
             d = (self._pool or self._new_pool()).submit(self.decode_fn, job).result(timeout=DECODE_TIMEOUT)
         except (BrokenProcessPool, TimeoutError):
             self._new_pool()
-            raise RuntimeError(i18n.t("pipeline.decode_failed")) from None
+            err = RuntimeError(i18n.t("pipeline.decode_failed"))
+            err.msg = i18n.R("pipeline.decode_failed")       # a single's stored error: rendered per request (queue.failure)
+            raise err from None
         done: Future = Future()
         done.set_result(self._read_exif([path]))
         it = {"id": None, "path": path, "size": st.st_size, "mtime_ns": st.st_mtime_ns, "boxes": boxes}

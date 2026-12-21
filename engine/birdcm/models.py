@@ -9,7 +9,7 @@ import urllib.request
 from pathlib import Path
 
 from birdcm import config
-from birdcm.i18n import t
+from birdcm.i18n import R, t
 
 # ponytail: manifest found next to the source checkout; ship it as package data when there is a wheel release.
 MANIFEST = Path(os.environ.get("BIRDCM_MANIFEST") or Path(__file__).resolve().parents[2] / "models.toml")
@@ -103,7 +103,9 @@ def paths() -> dict[str, Path]:
         else:
             out[e["role"]] = p
     if missing:
-        raise FileNotFoundError(t("models.missing", names=", ".join(missing), hint=t(FETCH_HINT)))
+        e = FileNotFoundError(t("models.missing", names=", ".join(missing), hint=t(FETCH_HINT)))
+        e.msg = R("models.missing", names=", ".join(missing), hint=R(FETCH_HINT))     # stored by the queue: i18n.text
+        raise e
     return out
 
 

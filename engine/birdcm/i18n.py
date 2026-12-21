@@ -2,10 +2,11 @@
 
 t(key, **params): the text in the current language. The language: per API request from Accept-Language (app.Lang; no
 header -> zh, as before), else BIRDCM_LANG / LC_ALL / LC_MESSAGES / LANG (the CLI, admin, startup messages): one that
-does not start with zh, C or POSIX -> English, unset -> Chinese.
+does not start with zh -> English; C, POSIX or unset -> English too (a Chinese desktop's terminal carries zh_CN, and the
+macOS app sets BIRDCM_LANG from the system language).
 
-Text that is stored (star reasons, written by the queue thread that has no request) is stored as a code, R(key, ...)
-= [key, params], and rendered when it leaves the API (text()). A parameter that is itself a code renders in the same
+Text that is stored (star reasons, scan and load errors: written by the queue thread that has no request) is stored as
+a code, R(key, ...) = [key, params], and rendered when it leaves the API (text()). A parameter that is itself a code renders in the same
 language; a {zh, en, sci} label renders as the bird's name in that language. Older rows hold Chinese sentences:
 text() maps the ones that are a fixed message (no parameters) by exact match; app.py re-rates a scan whose reasons
 are older sentences once when English is asked for.
@@ -22,7 +23,7 @@ MSG: dict[str, tuple[str, str]] = {
     # ---- stars.py: star reasons (stored as codes) ----
     "stars.no_bird": ("没有找到鸟", "No bird found"),
     "stars.no_clear_bird": ("没有清楚的鸟", "No clear bird"),
-    "stars.manual": ("主人手动设定", "Set by you"),
+    "stars.manual": ("手动设定", "Set by you"),
     "stars.camera": ("相机里标了 {n} 星，必保", "Starred in the camera ({n}): always kept"),
     "stars.camera_joined": ("相机里标了 {n} 星，必保（算出来：{r}）", "Starred in the camera ({n}): always kept (computed: {r})"),
     "stars.low_det": ("检测把握太低（{det:.2f}），不参与排名", "Detection confidence too low ({det:.2f}); not ranked"),
@@ -88,6 +89,7 @@ MSG: dict[str, tuple[str, str]] = {
     "pipeline.decode_crash": ("解码进程崩溃（文件可能已损坏）", "The decoder crashed (the file may be damaged)"),
     "pipeline.decode_failed": ("解码失败：解码进程崩溃或超时（文件可能已损坏）", "Decoding failed: the decoder crashed or timed out (the file may be damaged)"),
     "queue.rating_failed": ("标星出错：{e}", "Rating failed: {e}"),
+    "queue.failure": ("{kind}: {e}", "{kind}: {e}"),
     "decode.not_dir": ("不是文件夹：{p}", "Not a folder: {p}"),
     "decode.newline": ("这些照片的文件名里有换行，请先改名再扫描：{names}", "These photos have a line break in their names; rename them before scanning: {names}"),
     "decode.gone": ("文件已不存在", "The file no longer exists"),
@@ -117,6 +119,11 @@ MSG: dict[str, tuple[str, str]] = {
     "cli.list_sep": ("、", ", "),
     "cli.uncertain": ("不确定", "uncertain"),
     "cli.flying": ("飞", "flying"),
+    "cli.ok": ("已有   ", "ok     "),
+    "cli.missing_file": ("缺     ", "MISSING"),
+    "cli.ready": ("就绪", "ready"),
+    "cli.missing_n": ("缺 {n} 个：{hint}", "missing {n}: {hint}"),
+    "cli.failed": ("失败", "FAILED"),
     # ---- app.py: API errors and startup ----
     "app.open_photo": ("打不开这张照片：{e}", "Cannot open this photo: {e}"),
     "app.too_many_pixels": ("照片太大（{mp:.0f} MP），上限 {cap:.0f} MP", "The photo is too large ({mp:.0f} MP); the limit is {cap:.0f} MP"),
@@ -158,6 +165,7 @@ MSG: dict[str, tuple[str, str]] = {
     "app.status_query": ("status 只能是 all / pending / no-bird", "status must be all / pending / no-bird"),
     "app.year": ("year 不对", "Invalid year"),
     "app.bounds": ("bounds 要是 south,west,north,east", "bounds must be south,west,north,east"),
+    "app.page": ("offset 要 ≥ 0，limit 要在 1–100 之间", "offset must be ≥ 0 and limit 1–100"),
     "app.reload": ("统计已经更新，请重新载入后再改", "The records have been updated; reload, then make the change"),
     "app.no_observation": ("没有这条观察记录", "No such observation"),
     "app.count_range": ("数量只能是 1–999998", "A count must be 1–999998"),
@@ -341,8 +349,8 @@ def pick(value: str | None) -> str | None:
 def env_lang() -> str:
     for k in ("BIRDCM_LANG", "LC_ALL", "LC_MESSAGES", "LANG"):
         if os.environ.get(k):
-            return pick(os.environ[k]) or "zh"
-    return "zh"
+            return pick(os.environ[k]) or "en"
+    return "en"                 # no locale (C, POSIX, unset: servers, cron, containers): English; the Mac app sets BIRDCM_LANG
 
 
 def lang() -> str:
@@ -374,10 +382,16 @@ def _param(v, en: bool):
         return text(v)
     if isinstance(v, dict) and "sci" in v:                         # a bird's {zh, en, sci}
         return (v.get("en") if en else v.get("zh") or v.get("en")) or v.get("sci") or MSG["stars.unnamed"][en]
-    return v
+    return text(v) if isinstance(v, str) else v                    # an exception's text may be a fixed message
+
+
+def bird(label: dict) -> str:
+    """A bird's {zh, en, sci} label as its name in the current language (the CLI)."""
+    return _param(label, lang() == "en")
 
 
 _ZH: dict[str, str] | None = None
+OLD = {"主人手动设定": "stars.manual"}                                # older rows: sentences whose Chinese has changed since
 
 
 def text(v):
@@ -388,6 +402,8 @@ def text(v):
     if isinstance(v, list) and len(v) == 2 and isinstance(v[0], str) and v[0] in MSG:
         s = MSG[v[0]][en]
         return s.format(**{k: _param(x, en) for k, x in v[1].items()}) if v[1] else s
+    if isinstance(v, str) and v in OLD:
+        return MSG[OLD[v]][en]
     if isinstance(v, str) and en:
         if _ZH is None:
             _ZH = {zh: k for k, (zh, _) in MSG.items() if "{" not in zh}

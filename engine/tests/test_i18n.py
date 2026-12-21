@@ -101,6 +101,7 @@ def test_star_reasons_render_in_english_without_chinese():
 
 def test_older_chinese_sentences():
     assert english("没有清楚的鸟") == "No clear bird" and english("主人手动设定") == "Set by you"
+    assert text("主人手动设定") == "手动设定"                                 # its Chinese changed since: mapped in both
     assert english("比例已满，排在后面") == "The ratio is full; ranked below"
     assert english("飞版，白头鹎第 1 / 3 名") == "飞版，白头鹎第 1 / 3 名"          # with parameters: re-rated instead
     tok = i18n.use("en")
@@ -158,3 +159,49 @@ def test_snapshot_reasons_in_the_requests_language_and_older_rows_rerated(tmp_pa
     en = c.get(f"/api/scans/{sid}", headers={**h, **EN}).json()["photos"]
     assert not any(CJK.search(p["star_reason"]) for p in en)
     assert all(isinstance(p["star_reason"], list) for p in store.snapshot(sid)["photos"])
+
+
+def test_stored_errors_render_in_the_readers_language(tmp_path, monkeypatch):
+    """Scan errors and the engine's load error are written by the queue thread (no request): stored as codes, rendered
+    per request; an older row (a sentence) stays as it is."""
+    from birdcm import models
+    from birdcm.queue import failure
+    c, store, api = client(tmp_path, monkeypatch)
+    h = {"host": f"127.0.0.1:{PORT}"}
+    sid = store.create_scan(str(tmp_path), False, None, {"keep": 50}, "fp", [("/p/0.ARW", 1, 1)])
+    store.set_state(sid, "failed", error=R("queue.rating_failed", e=failure(ValueError("bad ratio"))))
+    zh = c.get("/api/scans", headers=h).json()[0]["error"]
+    en = c.get("/api/scans", headers={**h, **EN}).json()[0]["error"]
+    assert zh == "标星出错：ValueError: bad ratio" and en == "Rating failed: ValueError: bad ratio"
+    assert c.get(f"/api/scans/{sid}", headers={**h, **EN}).json()["scan"]["error"] == en
+    store.set_state(sid, "failed", error="标星出错：旧的")                  # an older row
+    assert c.get("/api/scans", headers={**h, **EN}).json()[0]["error"] == "标星出错：旧的"
+    monkeypatch.setattr(models, "locate", lambda entry: None)               # no model files: what the queue thread meets
+    try:
+        models.paths()
+    except FileNotFoundError as e:
+        api.state.scheduler.load_error, api.state.scheduler.state = failure(e), "error"
+    got = c.get("/api/models", headers={**h, **EN}).json()["load_error"]
+    assert got.startswith("FileNotFoundError: Model files missing: ") and not CJK.search(got), got
+    assert "缺模型文件" in c.get("/api/models", headers=h).json()["load_error"]
+    from birdcm.app import local
+    assert isinstance(local(store.events_after(sid, 0)[-1]["data"])["error"], str)       # the event stream: rendered too
+    monkeypatch.setenv("BIRDCM_LANG", "en")                                           # the reverse: an English system
+    store.set_state(sid, "failed", error=R("queue.rating_failed", e=failure(ValueError("x"))))
+    try:
+        models.paths()
+    except FileNotFoundError as e:
+        api.state.scheduler.load_error = failure(e)
+    zh = {"host": h["host"], "accept-language": "zh-CN"}
+    assert c.get("/api/scans", headers=zh).json()[0]["error"] == "标星出错：ValueError: x"
+    assert "缺模型文件" in c.get("/api/models", headers=zh).json()["load_error"]
+
+
+def test_env_lang_defaults_to_english(monkeypatch):
+    for k in ("BIRDCM_LANG", "LC_ALL", "LC_MESSAGES", "LANG"):
+        monkeypatch.delenv(k, raising=False)
+    assert i18n.env_lang() == "en"
+    monkeypatch.setenv("LANG", "C")
+    assert i18n.env_lang() == "en"
+    monkeypatch.setenv("LANG", "zh_CN.UTF-8")
+    assert i18n.env_lang() == "zh"

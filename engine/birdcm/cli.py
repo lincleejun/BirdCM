@@ -5,7 +5,7 @@ import argparse
 import json
 import sys
 import time
-from birdcm.i18n import t
+from birdcm.i18n import bird, t, text
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -48,14 +48,14 @@ def main(argv: list[str] | None = None) -> int:
             return 1 if models.fetch() else 0
         st = models.status()
         for f in st["files"]:
-            tag = "ok     " if f["path"] else t("cli.unreleased") if not f["released"] else t("cli.optional_missing") if f["optional"] else "MISSING"
+            tag = t("cli.ok") if f["path"] else t("cli.unreleased") if not f["released"] else t("cli.optional_missing") if f["optional"] else t("cli.missing_file")
             print(f"{tag} {f['role']:22s} {f['path'] or f['name']}")
         unrel = [o for o in st["optional_missing"] if not o["released"]]
         if unrel:
             print(t("cli.unreleased_list", n=len(unrel), names=t("cli.list_sep").join(o["name"] for o in unrel)))
             for o in unrel:
                 print(f"  - {o['effect']}")
-        print("ready" if st["ready"] else f"missing {len(st['missing'])}: {st['fetch_hint']}")
+        print(t("cli.ready") if st["ready"] else t("cli.missing_n", n=len(st["missing"]), hint=st["fetch_hint"]))
         return 0 if st["ready"] else 1
 
     if a.cmd == "corrections":
@@ -67,7 +67,7 @@ def main(argv: list[str] | None = None) -> int:
         w = csv.writer(f)
         w.writerow(["file", "app_species", "corrected_species", "scope"])
         for r in rows:
-            w.writerow([r["path"], r["app"] or "", r["species"] or "不确定", r["scope"]])
+            w.writerow([r["path"], r["app"] or "", r["species"] or t("cli.uncertain"), r["scope"]])
         if a.out:
             f.close()
         return 0
@@ -105,12 +105,13 @@ def scan(a) -> int:
         for it, res, err in engine.run(items, region=a.region):
             first = first or time.perf_counter() - t1
             if a.json:
-                print(json.dumps({"path": it["path"], "result": res, "error": err}, ensure_ascii=False), flush=True)
+                res = res and {**res, "reject_reason": text(res.get("reject_reason"))}       # stored codes / sentences: this language
+                print(json.dumps({"path": it["path"], "result": res, "error": text(err)}, ensure_ascii=False), flush=True)
             elif err:
-                print(f"{os.path.basename(it['path'])}  FAILED {err}")
+                print(f"{os.path.basename(it['path'])}  {t('cli.failed')} {text(err)}")
             else:
                 sp = res["species"]
-                name = (sp["label"]["zh"] or sp["label"]["en"] or sp["label"]["sci"]) if sp and sp["label"] else (t("cli.uncertain") if sp else "—")
+                name = bird(sp["label"]) if sp and sp["label"] else (t("cli.uncertain") if sp else "—")
                 print(f"{res['file']}  {len(res['boxes'])} box  {name}  {t('cli.flying') if res['flying'] else ''}")
             n_ok += err is None
             n_bird += bool(res and not res["rejected"])

@@ -233,7 +233,7 @@ export const LIBRARY = {
   "singles.cancel": ["取消", "Cancel"],
   "singles.likely": ["初步把握", "Confidence"],
   "singles.top": ["最高候选", "Top candidate"],
-  "singles.fixed": ["主人改正", "Corrected by you"],
+  "singles.fixed": ["你改的", "Corrected by you"],
   "singles.app_said": [" 应用自己认的是 {name}", " The app said {name}"],
   "singles.correct": ["改正鸟种", "Correct species"],
   "singles.stale": ["这是旧版本算的结果（模型、规则或地区数据变过）·", "Computed by an older version (models, rules or region data have changed) ·"],
