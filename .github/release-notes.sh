@@ -33,7 +33,7 @@ $([ -f "$news" ] && cat "$news")
 
 - 仅支持 **Apple Silicon（M 系列）Mac、macOS 15 或更高版本**。
 - $gk_zh
-- 模型文件不在安装包里：第一次使用时从 [bioclip-bird](https://github.com/lincleejun/bioclip-bird/releases) 和 [bioclip-bird-heads](https://github.com/lincleejun/bioclip-bird-heads/releases) 的 Releases（以及 BirdNET 地理模型的发布页）下载，约 0.8 GB，逐个做 sha256 校验。
+- 模型文件不在安装包里：第一次使用时从 [bioclip-bird](https://github.com/lincleejun/bioclip-bird/releases) 和 [bioclip-bird-heads](https://github.com/lincleejun/bioclip-bird-heads/releases) 的 Releases（以及 BirdNET 地理模型的发布页）下载，约 0.9 GB，逐个做 sha256 校验。
 - iOS 版：\`GuanYu-$v-iOS-unsigned.ipa\`（iOS 17+，**未签名**），用 AltStore / Sideloadly 等以自己的 Apple ID 签名后安装；模型已在包内，离线可用。包内带 IUCN 受威胁等级（CC BY 4.0，见 NOTICE.md）。
 - 许可：代码 MIT；眼/喙与飞行两个模型头**仅限非商业用途**；其余模型与数据各有许可，见 [NOTICE.md]($notice)。
 
@@ -41,7 +41,7 @@ $([ -f "$news" ] && cat "$news")
 
 - **Apple Silicon (M-series) Macs with macOS 15 or later only.**
 - $gk_en
-- Models are not in the app: they are downloaded on first use from the [bioclip-bird](https://github.com/lincleejun/bioclip-bird/releases) and [bioclip-bird-heads](https://github.com/lincleejun/bioclip-bird-heads/releases) releases (plus the BirdNET geo model's release), about 0.8 GB, each sha256-checked.
+- Models are not in the app: they are downloaded on first use from the [bioclip-bird](https://github.com/lincleejun/bioclip-bird/releases) and [bioclip-bird-heads](https://github.com/lincleejun/bioclip-bird-heads/releases) releases (plus the BirdNET geo model's release), about 0.9 GB, each sha256-checked.
 - iOS: \`GuanYu-$v-iOS-unsigned.ipa\` (iOS 17+, **unsigned**): sign it with your own Apple ID via AltStore / Sideloadly to install; models are inside, works offline. It carries the IUCN Red List categories (CC BY 4.0, see NOTICE.md).
 - Licences: code MIT; the eye/beak and flight heads are **non-commercial use only**; other models and data have their own terms, see [NOTICE.md]($notice).
 
