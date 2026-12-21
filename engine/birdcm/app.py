@@ -351,6 +351,7 @@ def download_progress(files: list[dict]) -> dict:
     size = {e["name"]: e["bytes"] for e in models.manifest()["file"]}
     todo = [f["name"] for f in files if not f["path"] and f["released"]]
     d = config.cache_dir() / "models"
+    got = sum(size[f["name"]] for f in files if f["path"] and Path(f["path"]).parent == d)   # this download's finished files
 
     def part(n: str) -> int:
         try:
@@ -358,8 +359,8 @@ def download_progress(files: list[dict]) -> dict:
         except OSError:
             return 0
     on = admin.fetching()
-    return {"active": on is not None, "file": on or None, "done": sum(min(part(n), size[n]) for n in todo),
-            "total": sum(size[n] for n in todo)}
+    return {"active": on is not None, "file": on or None, "done": got + sum(min(part(n), size[n]) for n in todo),
+            "total": got + sum(size[n] for n in todo)}
 
 
 def skipped_types(folder: Path, recursive: bool) -> dict[str, int]:
@@ -373,7 +374,8 @@ def skipped_types(folder: Path, recursive: bool) -> dict[str, int]:
 
 
 def type_list(skipped: dict[str, int]) -> str:
-    return t("app.list_sep").join(t("app.skipped_type", n=n, ext=x.lstrip(".").upper()) for x, n in skipped.items())
+    return t("app.list_sep").join(t("app.skipped_type", n=n, ext=x.lstrip(".").upper() if x.startswith(".") else t("app.no_ext"))
+                                  for x, n in skipped.items())
 
 
 def create_app(port: int = 8765, token: str | None = None, store: Store | None = None,
@@ -489,6 +491,7 @@ def create_app(port: int = 8765, token: str | None = None, store: Store | None =
                 check_location(body.region)
             except ValueError as e:
                 raise HTTPException(400, str(e)) from None
+            os.scandir(folder).close()                 # rglob (subfolders) swallows a refusal: ask once directly
             try:
                 shots, variants = decode.pair_variants(decode.list_photos(folder, body.recursive))    # names only: instant
                 files = [(str(p), (st := p.stat()).st_size, st.st_mtime_ns) for p in shots]

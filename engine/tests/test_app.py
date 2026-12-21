@@ -543,6 +543,12 @@ def test_models_missing_then_downloading_with_progress(env, monkeypatch, tmp_pat
     try:
         r = c.get("/api/models", headers=OK).json()
         assert r["engine"] == "downloading" and r["download"] == {"active": True, "file": "big.bin", "done": 250, "total": 1000}
+        monkeypatch.setattr(models, "status", lambda: {"ready": False, "missing": ["big.bin"], "files": [
+            {"name": "done.bin", "path": str(d / "done.bin"), "released": True, "optional": False},
+            {"name": "big.bin", "path": None, "released": True, "optional": False}]})
+        monkeypatch.setattr(models, "manifest", lambda: {"file": [{"name": "done.bin", "bytes": 500}, {"name": "big.bin", "bytes": 1000}]})
+        r = c.get("/api/models", headers=OK).json()                        # a finished file stays in the total: no going back
+        assert r["download"]["done"] == 750 and r["download"]["total"] == 1500
     finally:
         os.close(fd)
     sched.load_error = "RuntimeError: something else"                     # a real failure stays an error
@@ -563,6 +569,8 @@ def test_folder_macos_refuses_is_a_clear_message(env):
         assert r.status_code == 400 and "Privacy & Security" in r.json()["detail"] and str(locked) in r.json()["detail"]
         r = c.post("/api/scans", json={"folder": str(locked)}, headers=h)
         assert r.status_code == 400 and "隐私与安全性" in r.json()["detail"]
+        r = c.post("/api/scans", json={"folder": str(locked), "recursive": True}, headers=h)     # rglob alone would say "no photos"
+        assert r.status_code == 400 and "隐私与安全性" in r.json()["detail"]
         (tmp / "ok").mkdir()
         (tmp / "ok" / "b.jpg").write_bytes(b"x")
         sid = c.post("/api/scans", json={"folder": str(tmp / "ok")}, headers=h).json()["id"]
@@ -579,14 +587,14 @@ def test_no_supported_photos_no_scan_and_skipped_types_reported(env):
     h = {**OK, "x-birdcm-token": "tok", "accept-language": "en"}
     d = tmp / "canon"
     d.mkdir()
-    for n in ("a.CR3", "b.cr3", "c.mov", "a.xmp", ".hidden.cr3"):
+    for n in ("a.CR3", "b.cr3", "c.mov", "a.xmp", ".hidden.cr3", "README"):
         (d / n).write_bytes(b"x")
     r = c.post("/api/scans", json={"folder": str(d)}, headers=h)
-    assert r.status_code == 400 and "no photos" in r.json()["detail"] and "2 CR3" in r.json()["detail"]
+    assert r.status_code == 400 and "no photos" in r.json()["detail"] and "2 CR3" in r.json()["detail"] and "1 without extension" in r.json()["detail"]
     assert "XMP" not in r.json()["detail"] and c.get("/api/scans", headers=OK).json() == []      # nothing created
     (d / "d.jpg").write_bytes(b"x")
     r = c.post("/api/scans", json={"folder": str(d)}, headers=h).json()
-    assert r["photos"] == 1 and r["skipped"] == {".cr3": 2, ".mov": 1} and "2 CR3, 1 MOV" in r["skipped_note"]
+    assert r["photos"] == 1 and r["skipped"] == {".cr3": 2, ".mov": 1, "(none)": 1} and "2 CR3, 1 MOV" in r["skipped_note"]
     d2 = tmp / "clean"
     d2.mkdir()
     (d2 / "x.jpg").write_bytes(b"x")

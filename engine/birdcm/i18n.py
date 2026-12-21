@@ -321,6 +321,7 @@ MSG: dict[str, tuple[str, str]] = {
     "app.skipped_note": ("有些文件格式不支持，没有扫描：{list}。", "Some files are in formats that are not supported and were not scanned: {list}."),
     "app.skipped_type": ("{n} 个 {ext}", "{n} {ext}"),
     "app.list_sep": ("、", ", "),
+    "app.no_ext": ("无扩展名的文件", "without extension"),
 }
 
 
