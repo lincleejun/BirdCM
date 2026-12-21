@@ -266,6 +266,7 @@ def consensus(frames: list[tuple[int, dict]]) -> dict[int, dict]:
     A frame confirmed as another species keeps its own: a burst can hold two birds. Its own result stays in the
     PhotoResult."""
     named = [(i, r["species"]) for i, r in frames if r.get("species")]
+    dots = {i for i, r in frames if _dot(r)}
     if len(named) < 2:
         return {}
     cands = {sp["label"]["sci"] for _, sp in named if sp["level"] == "species" and sp.get("label")}
@@ -287,7 +288,7 @@ def consensus(frames: list[tuple[int, dict]]) -> dict[int, dict]:
     label = src["label"]
     out = {}
     for i, sp in named:
-        if sp["level"] == "species" or not supports(sp, best):        # confirmed (as it or as another bird), or no evidence
+        if sp["level"] == "species" or not supports(sp, best) or i in dots:   # confirmed, no evidence, or a dot
             continue
         p = p_of(sp, best)
         out[i] = {"level": "species", "label": {**label, "p": round(p, 4) if p is not None else None}, "top5": sp.get("top5", []),
@@ -359,6 +360,51 @@ def lookalikes(frames: list[tuple[int, dict]], fixes: dict[int, dict], near: flo
     return out
 
 
+NEIGHBOUR_S = 60.0     # seconds either side a genus-level / uncertain frame looks at
+NEIGHBOUR_MIN = 2      # confirmed frames of that genus it needs there, all naming the same species
+NEIGHBOUR_AREA = 0.001 # its subject box at least this share of the frame: a dot is not judged by its neighbours
+
+
+def _dot(r: dict) -> bool:
+    """The subject box is under NEIGHBOUR_AREA of the frame: too small to be named after other frames."""
+    if r.get("subject") is None:
+        return True
+    b = r["boxes"][r["subject"]]["box"]
+    return (b[2] - b[0]) * (b[3] - b[1]) < NEIGHBOUR_AREA
+
+
+def neighbours(frames: list[tuple[int, dict]], fixes: dict[int, dict]) -> dict[int, dict]:
+    """One camera's (id, PhotoResult) of the photos that were not rejected -> id: species from the frames around it.
+
+    A frame left at genus level or uncertain (after burst consensus) takes species s when every confirmed frame of its
+    genus (the genus its names weigh most) within NEIGHBOUR_S seconds names s, there are at least NEIGHBOUR_MIN of them,
+    s is in its own top five, and its bird is not a dot. Two species of the genus around it (a mixed flock, the subject
+    changing): it stays. A confirmed frame is never changed; a frame changed here votes for nobody (no chains)."""
+    def eff(i, r):
+        return fixes.get(i) or r.get("species") or {}
+
+    timed = sorted((t, i, r) for i, r in frames if (t := _seconds((r.get("exif") or {}).get("taken_at"))) is not None)
+    sure = [(t, eff(i, r)["label"]["sci"]) for t, i, r in timed if eff(i, r).get("level") == "species" and eff(i, r).get("label")]
+    out = {}
+    for t, i, r in timed:
+        sp = eff(i, r)
+        if sp.get("level") not in ("genus", "uncertain") or sp.get("manual") or not sp.get("genus"):
+            continue
+        if _dot(r):
+            continue
+        gen = sp["genus"]["sci"].removesuffix(" sp.")
+        near = [s for u, s in sure if abs(u - t) <= NEIGHBOUR_S and s.split(" ")[0] == gen]
+        if len(near) < NEIGHBOUR_MIN or len(set(near)) != 1:
+            continue
+        own = next((c for c in sp.get("top5", []) if c["sci"] == near[0]), None)
+        if own is None:
+            continue
+        out[i] = {"level": "species", "label": own, "top5": sp.get("top5", []), "geo": sp.get("geo", False),
+                  "neighbours": {"support": len(near), "seconds": NEIGHBOUR_S}, "visual": sp.get("visual"),
+                  **({"prior": sp["prior"]} if sp.get("prior") else {})}
+    return out
+
+
 def manual_species(own: dict | None, sci: str | None, names: dict | None = None) -> dict:
     """The species block of a person's correction: sci None = 不确定. names: sci -> {en, zh} (for the label)."""
     top5 = (own or {}).get("top5", [])
@@ -388,6 +434,12 @@ def rate(rows: list[dict], ratio: dict | None, rarity=None, manual: dict[int, di
     for frames in members.values():
         fixes.update(consensus(frames))
         fixes.update(lookalikes(frames, fixes))
+    by_cam: dict[str, list[tuple[int, dict]]] = defaultdict(list)    # across bursts: the frames around it in time
+    for i, x in res.items():
+        if x and not x.get("rejected"):
+            by_cam[(x.get("exif") or {}).get("camera_id") or (x.get("exif") or {}).get("camera") or ""].append((i, x))
+    for frames in by_cam.values():
+        fixes.update(neighbours(frames, {**fixes, **(manual or {})}))
     for i, sp in (manual or {}).items():                           # the person's word: manual > burst consensus > own
         if i in res and res[i] is not None:
             fixes[i] = sp

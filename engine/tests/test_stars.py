@@ -264,3 +264,53 @@ def test_no_aesthetic_head_both_strategies():
     for strategy in ("quota", "select"):
         o = run(rs, strategy=strategy)
         assert all(x["stars"] in (0, 1, 2, 3) for x in o) and not any("美学" in text(x["star_reason"]) for x in o)
+
+
+def sg(gen, top, level="genus", area=0.01):
+    """A genus-level / uncertain frame with its own top five."""
+    t5 = [{"sci": s, "en": s, "zh": None, "p": q} for s, q in top]
+    return {"level": level, "label": {"sci": gen + " sp.", "en": None, "zh": None, "p": 0.99} if level == "genus" else None,
+            "top5": t5, "genus": {"sci": gen + " sp.", "en": None, "zh": None, "p": 0.99}}
+
+
+def spaced(*species, gap=20.0, box=(0.4, 0.4, 0.6, 0.6)):
+    """Frames `gap` seconds apart: separate bursts, the same minutes."""
+    return [res(gap * k, 1, 0.5, species=s, boxes=[{"box": list(box), "score": 0.9}]) for k, s in enumerate(species)]
+
+
+def test_neighbours_settle_a_genus_frame():
+    """Scan 31: a Circus sp. frame between Northern Harriers a few seconds away takes it, marked as from neighbours."""
+    o = run(spaced(sp("Circus hudsonius", 0.97), sg("Circus", [("Circus cinereus", 0.99), ("Circus hudsonius", 0.006)]),
+                   sp("Circus hudsonius", 0.98)))
+    fix = o[1]["species_fix"]
+    assert fix["label"]["sci"] == "Circus hudsonius" and fix["label"]["p"] == 0.006 and fix["neighbours"]["support"] == 2
+    assert o[0]["species_fix"] is None and o[2]["species_fix"] is None
+
+
+def test_neighbours_mixed_flock_or_too_few_or_far_stay_genus():
+    zs = [("Zonotrichia atricapilla", 0.6), ("Zonotrichia leucophrys", 0.4)]
+    o = run(spaced(sp("Zonotrichia atricapilla", 0.97), sp("Zonotrichia leucophrys", 0.97), sg("Zonotrichia", zs),
+                   sp("Zonotrichia atricapilla", 0.97)))
+    assert o[2]["species_fix"] is None                                         # two species of the genus around it
+    o = run(spaced(sp("Zonotrichia atricapilla", 0.97), sg("Zonotrichia", zs)))
+    assert o[1]["species_fix"] is None                                         # one neighbour is not enough
+    o = run(spaced(sp("Zonotrichia atricapilla", 0.97), sp("Zonotrichia atricapilla", 0.97), sg("Zonotrichia", zs), gap=120))
+    assert o[2]["species_fix"] is None                                         # minutes away
+    o = run(spaced(sp("A a", 0.97), sp("A a", 0.97), sg("A", [("A b", 0.9)])))
+    assert o[2]["species_fix"] is None                                         # not among its own candidates
+    o = run(spaced(sp("A a", 0.97), sp("A a", 0.97), sg("A", [("A b", 0.9), ("A a", 0.1)]), box=(0.5, 0.5, 0.52, 0.52)))
+    assert o[2]["species_fix"] is None                                         # a dot
+
+
+def test_neighbours_never_override_a_confirmed_frame():
+    o = run(spaced(sp("A a", 0.97), sp("A b", 0.96, top=[("A a", 0.04)]), sp("A a", 0.97)))
+    assert o[1]["species_fix"] is None
+
+
+def test_consensus_does_not_name_a_dot():
+    """Scan 31 DSC05227 / 05228: a speck on the water took the burst's Red Phalarope; it keeps its own answer."""
+    rs = burst(sp("Phalaropus fulicarius", 0.97), sp("Phalaropus fulicarius", 0.97),
+               sp("Phalaropus sp.", 0.5, level="genus", top=[("Phalaropus fulicarius", 0.4)]))
+    rs[2]["boxes"] = [{"box": [0.5, 0.5, 0.51, 0.51], "score": 0.9}]
+    o = run(rs)
+    assert o[2]["species_fix"] is None

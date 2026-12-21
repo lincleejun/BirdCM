@@ -383,7 +383,7 @@ def _resolve(model: dict | None, clear, human: dict | None, known) -> tuple[str,
         return "uncertain", None, "manual"
     if not model:
         return "unclassified", None, "model"
-    prov = "burst" if model.get("consensus") else "model"
+    prov = "burst" if model.get("consensus") or model.get("neighbours") else "model"   # a fix from the frames around it
     key = (model.get("label") or {}).get("sci")
     if clear is False:
         return "unclear", key, prov                 # the clear-bird gate said no: neither counted nor pending

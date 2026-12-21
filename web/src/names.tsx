@@ -108,9 +108,10 @@ export function Verdict({ sp }: { sp: Species }) {
         {sp.prior?.median != null && t("names.rare_median", { p: (sp.prior.median * 100).toFixed(1) })}{t("names.rare_2")}</p>}
       {sp.override && (
         <p className="fixed-note">{t("names.looks_most")}{as(sp.override.visual).title} <i>{sp.override.visual.sci}</i> {pct(sp.override.visual.p)}
-          {sp.level === "genus" ? t("names.only_genus") : t("names.only_uncertain")}
+          {sp.only_local ? t("names.only_here") : sp.level === "genus" ? t("names.only_genus") : t("names.only_uncertain")}
           {sp.override.local && <>{t("names.local_congener")}{as(sp.override.local).title} <i>{sp.override.local.sci}</i></>}</p>
       )}
+      {sp.only_local && !sp.override && <p className="fixed-note">{t("names.looks_most")}{as(sp.only_local.from).title} <i>{sp.only_local.from.sci}</i> {pct(sp.only_local.from.p)}{t("names.only_here")}</p>}
       {sp.lookalike && <p className="rare-note"><span className="tbd">{t("names.flip_tag")}</span>{t("names.flip_1", { a: named(sp).title })}<i>{sp.lookalike}</i>{t("names.flip_2", { a: named(sp).title })}</p>}
       {sp.closer && <p className="rare-note"><span className="tbd">{t("names.closer_tag")}</span>{t("names.closer_1", { a: named(sp).title })}
         {" "}{as(sp.closer).title} <i>{sp.closer.sci}</i>{t("names.closer_2", { p: pct(sp.closer.p) })}</p>}
