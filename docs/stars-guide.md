@@ -47,7 +47,7 @@
 
 同一台相机、前后两张相隔不超过 2 秒，算一组连拍。连拍里几乎一样的几帧，观羽通常只给最好的一两张星，其余写「和同组某张差不多，任选其一」。
 
-我们在测试里发现：连拍里几乎一样的几帧，挑哪一张本来就很接近随意。观羽负责挑对哪几组、留几张；同一组里最后留哪一张，请你自己看。按 C 可以和相邻一张并排对比。
+我们在作者自己的两批照片上发现：连拍里几乎一样的几帧，作者留哪一张本来就很接近随意。观羽负责挑对哪几组、留几张；同一组里最后留哪一张，请你自己看。按 C 可以和相邻一张并排对比。
 
 ## 加分和扣分
 
@@ -71,7 +71,7 @@
 
 有几个模型文件还没公开（许可在确认），下载时显示「尚未发布」。少了它们，星级会有这些不同：
 
-- 没有「是否清楚的鸟」判断：只要找到鸟，就不会被淘汰；模糊、很小的鸟会是 0 星或低星，而不是淘汰。
+- 没有「是否清楚的鸟」判断：每个检测到的框都当作鸟来认。只有找不到鸟的照片才会被淘汰。
 - 没有美学分：星级只用其余的信号（清晰度、眼睛、大小、对焦、飞行、连拍长度等）。
 - 没有当地稀有度：显示「数据不足」，不加分。IUCN 受威胁等级不受影响。
 
@@ -130,7 +130,7 @@ The percentage counts the photos that were not rejected.
 
 Frames from the same camera taken at most 2 seconds apart form a burst. Among near-identical frames, GuanYu usually stars the best one or two and marks the rest "much the same as … in its burst; either will do".
 
-In our tests, which of several near-identical frames a photographer keeps is close to arbitrary. GuanYu picks the right bursts and how many to keep; which frame within a burst is your call. Press C to compare with the neighbouring frame side by side.
+On the author's own two shoots, which of several near-identical frames he kept was close to arbitrary. GuanYu picks the right bursts and how many to keep; which frame within a burst is your call. Press C to compare with the neighbouring frame side by side.
 
 ## Bonuses and penalties
 
@@ -154,7 +154,7 @@ If you rated a photo in the camera (the Rating in the file), it gets at least on
 
 A few model files are not public yet (their licences are being checked); the download shows them as "not released". Without them:
 
-- No "clear bird" check: a photo is rejected only when no bird is found; blurry or tiny birds get 0 or few stars instead of being rejected.
+- No "clear bird" check: every detected box is named as a bird. Only photos where no bird is found are rejected.
 - No aesthetic score: stars use the other signals (sharpness, eye, size, focus, flight, burst length and so on).
 - No local rarity: shown as "insufficient data", no bonus. IUCN categories are unaffected.
 

@@ -1,14 +1,14 @@
 # 观羽 · BirdCM
 
-**拍了一千张鸟，帮你挑出值得留的那些，并告诉你每张是什么鸟。全程在你自己的 Mac 上完成，照片不上传。**
+**拍了一千张鸟，帮你挑出值得留的那些，并告诉你拍到的是什么鸟。全程在你自己的 Mac 上完成，照片不上传。**
 
-**Shot a thousand bird photos? GuanYu picks the ones worth keeping and names every bird, on your own Mac. Your photos are never uploaded.**
+**Shot a thousand bird photos? GuanYu picks the ones worth keeping and tells you which birds you got, on your own Mac. Your photos are never uploaded.**
 
 ![观羽 BirdCM](docs/promo/promo.gif)
 
 - 选一个文件夹，它找出每张照片里的鸟，认出鸟种（全球 11,000 多种，按拍摄地点和季节修正）。
 - 它给每张打 0–3 星或「淘汰」，并用一句话说明理由。你可以随时改，你改的星级永远优先。
-- 连拍里差不多的帧，它只留最好的一两张。相机里打过星的照片一定保留。
+- 连拍里差不多的帧，它通常只给最好的一两张星。相机里打过星的照片一定保留。
 - 星级和鸟名可以写给 Lightroom（XMP 边车），也可以导出 eBird 文件。原片不改动。
 
 **[下载 Mac 版和 iPhone 版（GitHub Releases）](https://github.com/lincleejun/BirdCM/releases)** · Apple Silicon Mac，macOS 15 或更高 · 免费，开源
@@ -62,7 +62,7 @@
 ## 需要什么
 
 - Apple Silicon 的 Mac（M1 或更新），macOS 15 或更高。不支持 Intel Mac。
-- 磁盘空间约 2.1 GB：应用装好约 1.2 GB，第一次使用下载模型约 0.83 GB。还要留一些给缩略图和预览。
+- 磁盘空间约 2 GB：应用装好约 1.2 GB，第一次使用下载模型约 0.83 GB。还要留一些给缩略图和预览。
 - 第一次下载模型需要联网。之后识别不需要网络。
 - iPhone 版：iOS 17 或更高。
 
@@ -72,12 +72,14 @@
 2. 双击打开 dmg，把「观羽」拖进「应用程序」文件夹。
 3. 双击打开观羽。
 4. 如果 macOS 提示无法打开（安装包没有经过 Apple 公证时会这样）：
-   1. 先点「完成」或「取消」关掉提示。
+   1. 先关掉这个提示。
    2. 打开「系统设置」→「隐私与安全性」，往下滚到「安全性」。
    3. 那里会写观羽被拦下了，点「仍要打开」。这个按钮在你试着打开后大约一小时内有效。
-   4. 输入你的登录密码，再点「打开」。以后就可以正常双击打开。
+   4. 按提示输入你的登录密码，确认打开。以后就可以正常双击打开。
 
    熟悉终端的话，也可以运行：`xattr -dr com.apple.quarantine /Applications/观羽.app`
+
+名字：中文名是「观羽」。英文里，Mac 菜单栏、iPhone 版和安装包叫 GuanYu，网页界面和引擎的提示叫 BirdCM，是同一个应用。
 
 观羽没有 Dock 图标。它在屏幕顶部的菜单栏里显示一只小鸟，界面在浏览器里打开。
 
@@ -96,7 +98,7 @@
 
 ## 联网与隐私
 
-观羽在本机运行。识别、打星、导出都不需要网络。网页界面只连本机的服务（`127.0.0.1`）。
+观羽在本机运行。识别、打星、导出都不需要网络。网页界面只连本机的服务（`127.0.0.1`），只有地图图块例外：打开地图时，浏览器直接向 OpenStreetMap 请求图块（见下表）。
 
 **我们在代码里确认过的：** 观羽自己发出的网络请求里，没有照片、照片文件名或文件路径。没有使用统计，没有广告，没有账号。
 
@@ -111,7 +113,7 @@
 | 照片或所选地点的坐标，取整到 0.01°（约 1 公里），用来换地名 | OpenStreetMap Nominatim | 显示带 GPS 的照片或你选的地点时，每个约 1 公里的格子问一次，结果存在本机 | **开** | 鸟种页「物种参考」一行，取消「用网络显示地名（OpenStreetMap）」。关掉后显示离线的国家 · 州/省 |
 | 你输入的地名搜索词 | OpenStreetMap Nominatim | 在地图选点框里输入地名并发起在线搜索时 | 只在你搜索时 | 没有开关；不在线搜索就不发。离线的国家 / 地区列表不联网 |
 | 地图图块请求（图块编号就是你在看的位置和缩放） | OpenStreetMap 图块服务器（tile.openstreetmap.org），由浏览器直接请求 | 打开地图选点框，或记录里的地图时 | 只在打开地图时 | 没有开关；不打开地图就不请求 |
-| 「用我的位置」 | 浏览器和 macOS 的定位服务（观羽不经手） | 你点这个按钮并允许时 | 只在你点时 | 不点即可；得到的点按上面换地名那一行处理 |
+| 「用我的位置」 | 你的浏览器所用的定位服务（由浏览器决定是谁；观羽不经手） | 你点这个按钮并允许时 | 只在你点时 | 不点即可；得到的点按上面换地名那一行处理 |
 | 鸟种的 Wikipedia 条目名、Commons 文件名 | Wikipedia / Wikimedia（zh/en.wikipedia.org、commons.wikimedia.org、upload/thumb.wikimedia.org） | 打开一个鸟种页时（已缓存且够新就不再问） | **开** | 鸟种页「物种参考」一行，取消「在线资料（Wikipedia / Wikimedia）」 |
 | 检查更新：一个不带任何信息的请求（不带 cookie、安装编号、当前版本号） | GitHub（api.github.com） | 每天最多一次 | 关 | 鸟种页「物种参考」一行，「检查更新（GitHub）」 |
 | 鸟种页的 eBird、Wikipedia 等链接（含学名） | 对应网站 | 只在你点链接时，由浏览器打开 | — | 不点即可 |
@@ -124,8 +126,8 @@
 
 | 发出什么 | 发给谁 | 什么时候 | 默认 | 怎么关 |
 |---|---|---|---|---|
-| 照片的拍摄坐标，用来换地名 | Apple（系统的地理编码服务） | 显示带位置的记录时，每个约 1 公里的格子问一次，结果存在本机 | **开** | 设置 →「地点」→「用网络显示地名」 |
-| 地图区域（照片位置附近） | Apple 地图 | 显示带位置的识别结果、鸟种记录里的拍摄位置地图时 | 开 | 没有开关 |
+| 照片的拍摄坐标（**不取整，是精确坐标**），用来换地名 | Apple（系统的地理编码服务） | 显示带位置的记录时；同一个约 1 公里的格子只问一次（问的是格子里第一张照片的精确坐标），结果存在本机 | **开** | 设置 →「地点」→「用网络显示地名」 |
+| 地图区域（照片位置附近，或你的记录所在的范围） | Apple 地图 | 显示带位置的识别结果、鸟种记录里的拍摄位置、统计页的地图、地图选点时 | 开 | 没有开关 |
 | 你输入的地点搜索词 | Apple 地图 | 在地图选点里搜索时 | 只在你搜索时 | 没有开关；不搜索就不发 |
 | 当前位置 | iOS 定位服务（观羽不经手） | 你选「当前位置」并允许时 | 只在你选时 | 不选即可 |
 | 鸟种的 Wikipedia 条目名、Wikidata 编号、Commons 文件名 | Wikipedia / Wikimedia | 打开鸟种页时 | **开** | 设置 →「物种参考」→「在线物种资料」 |
@@ -195,7 +197,7 @@ iOS 的构建与测试见 [ios/README.md](ios/README.md)；如何发版见 [docs
 
 - Choose a folder. It finds the bird in every photo and names the species (over 11,000 species worldwide, adjusted for where and when you shot).
 - Every photo gets 0–3 stars or "rejected", with a one-line reason. You can change any of them, and your stars always win.
-- Near-identical frames in a burst: it keeps the best one or two. Photos you starred in the camera are always kept.
+- Near-identical frames in a burst: it usually stars only the best one or two. Photos you starred in the camera are always kept.
 - Stars and species can go to Lightroom (XMP sidecars) or to an eBird file. Your originals are not changed.
 
 **[Download for Mac and iPhone (GitHub Releases)](https://github.com/lincleejun/BirdCM/releases)** · Apple Silicon Mac, macOS 15 or later · free and open source
@@ -243,7 +245,7 @@ Interface language: Simplified Chinese or English. The web page follows the brow
 ## Requirements
 
 - A Mac with Apple Silicon (M1 or newer), macOS 15 or later. Intel Macs are not supported.
-- About 2.1 GB of disk: about 1.2 GB for the installed app and about 0.83 GB of models downloaded on first use, plus room for thumbnails and previews.
+- About 2 GB of disk: about 1.2 GB for the installed app and about 0.83 GB of models downloaded on first use, plus room for thumbnails and previews.
 - Internet for the first model download. Identification needs no network after that.
 - iPhone: iOS 17 or later.
 
@@ -253,12 +255,14 @@ Interface language: Simplified Chinese or English. The web page follows the brow
 2. Open the dmg and drag GuanYu (观羽) into Applications.
 3. Double-click GuanYu.
 4. If macOS says it cannot be opened (this happens when the download is not notarised by Apple):
-   1. Close the message with "Done" or "Cancel".
+   1. Close the message.
    2. Open System Settings → Privacy & Security and scroll down to Security.
    3. It says GuanYu was blocked. Click "Open Anyway". The button is there for about an hour after you tried to open the app.
-   4. Enter your login password and click Open. From then on it opens normally.
+   4. Enter your login password when asked and confirm. From then on it opens normally.
 
    If you use Terminal: `xattr -dr com.apple.quarantine /Applications/观羽.app`
+
+About the name: 观羽 in Chinese. In English the Mac menu bar, the iPhone app and the download files say GuanYu, while the web interface and engine messages say BirdCM. They are the same app.
 
 GuanYu has no Dock icon. It shows a small bird in the menu bar at the top of the screen, and its interface opens in your browser.
 
@@ -277,7 +281,7 @@ Download `GuanYu-<version>-iOS-unsigned.ipa`. It is not signed: sign it with you
 
 ## Network and privacy
 
-GuanYu runs on your device. Identifying, rating and exporting need no network. The web page talks only to the local service (`127.0.0.1`).
+GuanYu runs on your device. Identifying, rating and exporting need no network. The web page talks only to the local service (`127.0.0.1`), with one exception: when a map is open, your browser fetches map tiles directly from OpenStreetMap (see the table).
 
 **What we checked in the code:** GuanYu's own network requests never contain your photos, photo file names or file paths. There are no usage statistics, no ads and no account.
 
@@ -292,7 +296,7 @@ These features do use the network. Every request shows your IP address to the se
 | Coordinates of a photo or chosen place, rounded to 0.01° (about 1 km), for a place name | OpenStreetMap Nominatim | When a photo with GPS or a chosen point is shown; once per ~1 km cell, cached on your Mac | **On** | On any species page, in the Species reference row, untick "Show place names from the network (OpenStreetMap)"; offline country / state names are shown instead |
 | The place name you type | OpenStreetMap Nominatim | When you search online in the map dialog | Only when you search | No switch; the offline country / region list uses no network |
 | Map tile requests (the tile numbers are the area and zoom you look at) | OpenStreetMap tile servers (tile.openstreetmap.org), requested by your browser | When the map dialog or the records map is open | Only with a map open | No switch; don't open the map |
-| "Use my location" | Your browser's and macOS's location service (GuanYu is not involved) | When you click it and allow it | Only when you click | Don't click; the point is then treated as in the place-name row |
+| "Use my location" | The location service your browser uses (the browser decides which; GuanYu is not involved) | When you click it and allow it | Only when you click | Don't click; the point is then treated as in the place-name row |
 | The species' Wikipedia article title and Commons file name | Wikipedia / Wikimedia (zh/en.wikipedia.org, commons.wikimedia.org, upload/thumb.wikimedia.org) | When you open a species page (not again while the cache is fresh) | **On** | Species reference row: untick "Online reference (Wikipedia / Wikimedia)" |
 | Update check: a request carrying nothing (no cookie, install id or current version) | GitHub (api.github.com) | At most once a day | Off | Species reference row: "Check for updates (GitHub)" |
 | eBird, Wikipedia and other links on a species page (with the scientific name) | That website | Only when you click, in your browser | — | Don't click |
@@ -305,8 +309,8 @@ A develop script is your own program; what it does is up to the script and is no
 
 | What is sent | To whom | When | Default | How to turn it off |
 |---|---|---|---|---|
-| The photo's coordinates, for a place name | Apple (the system geocoder) | When a record with a place is shown; once per ~1 km cell, cached | **On** | Settings → Place → "Place names from the network" |
-| The map area around a photo's place | Apple Maps | When a result with a place, or a species' map of places, is shown | On | No switch |
+| The photo's coordinates (**exact, not rounded**), for a place name | Apple (the system geocoder) | When a record with a place is shown; asked once per ~1 km cell (with the exact coordinates of the first photo in that cell), cached | **On** | Settings → Place → "Place names from the network" |
+| The map area around a photo's place, or around your records | Apple Maps | When a result with a place, a species' places, the Stats map or the map picker is shown | On | No switch |
 | The place you type | Apple Maps | When you search in the map picker | Only when you search | No switch; don't search |
 | Your current location | iOS Location Services (GuanYu is not involved) | When you choose "current location" and allow it | Only when you choose | Don't choose it |
 | The species' Wikipedia title, Wikidata id and Commons file name | Wikipedia / Wikimedia | When you open a species page | **On** | Settings → Species references → "Online species references" |
