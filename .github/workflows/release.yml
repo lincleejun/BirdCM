@@ -76,6 +76,8 @@ jobs:
     runs-on: macos-15
     permissions:
       contents: read
+    outputs:
+      notarized: ${{ steps.sign.outputs.signed || 'false' }}
     env:
       V: ${{ needs.gate.outputs.version }}
     steps:
@@ -101,8 +103,52 @@ jobs:
         with:
           path: macos/.cache
           key: exiftool-${{ hashFiles('macos/build.sh') }}   # the pinned version + sha256 live in build.sh
-      - name: build.sh (ad-hoc signed, not notarised)
+      # Developer ID signing and notarisation turn on only when the MACOS_CERTIFICATE_P12 secret exists; without it this
+      # step does nothing and build.sh signs ad-hoc as before. Secrets and setup: docs/release.md「签名和公证」.
+      - name: Developer ID certificate (only with the secrets)
+        id: sign
+        env:
+          P12: ${{ secrets.MACOS_CERTIFICATE_P12 }}
+          P12_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
+        run: |
+          if [ -z "$P12" ]; then echo "no MACOS_CERTIFICATE_P12 secret: ad-hoc signed, not notarised"; exit 0; fi
+          kc=$RUNNER_TEMP/sign.keychain-db pw=$(uuidgen)
+          security create-keychain -p "$pw" "$kc"
+          security set-keychain-settings -lut 21600 "$kc"
+          security unlock-keychain -p "$pw" "$kc"
+          base64 --decode <<<"$P12" > "$RUNNER_TEMP/cert.p12"
+          security import "$RUNNER_TEMP/cert.p12" -k "$kc" -P "$P12_PASSWORD" -T /usr/bin/codesign
+          rm -f "$RUNNER_TEMP/cert.p12"
+          security set-key-partition-list -S apple-tool:,apple: -s -k "$pw" "$kc" > /dev/null
+          security list-keychains -d user -s "$kc" login.keychain-db
+          id=$(security find-identity -v -p codesigning "$kc" | sed -n 's/.*"\(Developer ID Application: .*\)"$/\1/p' | head -1)
+          [ -n "$id" ] || { echo "::error::MACOS_CERTIFICATE_P12 holds no 'Developer ID Application' identity"; exit 1; }
+          echo "signing as $id"
+          echo "SIGN_ID=$id" >> "$GITHUB_ENV"
+          echo "signed=true" >> "$GITHUB_OUTPUT"
+      - name: build.sh (Developer ID with the secrets, else ad-hoc)
         run: macos/build.sh
+      - name: notarise and staple (only with Developer ID)
+        if: steps.sign.outputs.signed == 'true'
+        working-directory: macos/dist
+        env:
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          APPLE_APP_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
+        run: |
+          for s in APPLE_ID APPLE_TEAM_ID APPLE_APP_PASSWORD; do
+            [ -n "${!s}" ] || { echo "::error::secret $s is missing: a Developer ID dmg that is not notarised is still blocked"; exit 1; }
+          done
+          auth=(--apple-id "$APPLE_ID" --team-id "$APPLE_TEAM_ID" --password "$APPLE_APP_PASSWORD")
+          out=$(xcrun notarytool submit "观羽-$V-arm64.dmg" "${auth[@]}" --wait --timeout 2h --output-format json)
+          echo "$out"
+          if [ "$(jq -r .status <<<"$out")" != Accepted ]; then
+            xcrun notarytool log "$(jq -r .id <<<"$out")" "${auth[@]}" || true   # the problems, file by file
+            echo "::error::notarisation: $(jq -r .status <<<"$out")"; exit 1
+          fi
+          xcrun stapler staple "观羽-$V-arm64.dmg"
+          spctl -a -t open --context context:primary-signature -vv "观羽-$V-arm64.dmg"
+          echo "notarised and stapled" >> "$GITHUB_STEP_SUMMARY"
       - if: env.SAVE_CACHE == 'true' && steps.exiftool.outputs.cache-hit != 'true'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
@@ -135,6 +181,7 @@ jobs:
     env:
       V: ${{ needs.gate.outputs.version }}
       PRERELEASE: ${{ needs.gate.outputs.prerelease }}
+      NOTARIZED: ${{ needs.build.outputs.notarized }}   # release-notes.sh: drops the "not notarised" bullets
       PUBLISH: ${{ github.ref_type == 'tag' && (github.event_name == 'push' || !inputs.dry_run) }}
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}

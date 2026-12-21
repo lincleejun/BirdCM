@@ -131,7 +131,9 @@ spctl -a -t open --context context:primary-signature -vv "macos/dist/观羽-<ver
 
 Pushing a `release/v<version>` tag runs `.github/workflows/release.yml`: engine tests and web build, then this
 `build.sh` (ad-hoc, as above) on GitHub's Apple Silicon `macos-15` runner, then a GitHub Release with the dmg (also as
-`GuanYu-<version>-arm64.dmg`) and its sha256. Nothing is notarised. Steps, rehearsal and recovery: `docs/release.md`.
+`GuanYu-<version>-arm64.dmg`) and its sha256. Nothing is notarised until the Developer ID secrets are added to the
+repository; then the same job signs with `SIGN_ID`, notarises and staples as above (docs/release.md「签名和公证」).
+Steps, rehearsal and recovery: `docs/release.md`.
 
 ## Uninstall
 
