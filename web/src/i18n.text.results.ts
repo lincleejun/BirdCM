@@ -305,6 +305,7 @@ export const RESULTS = {
   "results.local_rarity_note": ["此地此月，按 GBIF 观察记录所占比例；是有多少人报告，不是鸟有多少", "Here this month, by share of GBIF records; it reflects how many people report, not how many birds there are"],
   "results.threat": ["受威胁等级", "Threat status"],
   "results.iucn_line": ["IUCN {name}（{code}）", "IUCN {name} ({code})"],
+  "results.rarity_sources": ["数据来源：GBIF.org 和各数据发布者（名单与许可）", "Data: GBIF.org and the data publishers (list and licence)"],
   "results.threat_note": ["全球受威胁等级（IUCN 红色名录 2026-1，经 GBIF 发布，CC BY 4.0；按学名匹配，有删减），全球统一，不随地点变化", "Global threat status (IUCN Red List 2026-1, published through GBIF, CC BY 4.0; matched by scientific name, abridged), the same everywhere"],
   "results.overall": ["综合分", "Overall score"],
   "results.variants": ["同一张的其他文件", "Other files of this photo"],

@@ -29,6 +29,8 @@ const evText = (ev: number | null) => (ev === null ? "— EV" : `${ev > 0 ? "+" 
 const sharpTxt = (v: number | null | undefined) => (v == null ? "—" : v.toFixed(2));
 const region = lookup({ eye: "results.rg_eye", head: "results.rg_head", box: "results.rg_box" });
 const rarityNote = () => t("results.rarity_note");
+// the open rarity table's terms (DATA-LICENSE.md) and its publisher list (gbif-sources.csv): its licence asks for a link
+const RARITY_SOURCES = "https://github.com/lincleejun/bioclip-bird/releases/tag/v0.1.0";
 const qLabel = lookup({ sharp_burst: "results.q_sharp_burst", sharp_species: "results.q_sharp_species", eye: "results.q_eye", size: "results.q_size",
   focus: "results.q_focus", aesthetic: "results.q_aesthetic", detection: "results.q_detection", burst_length: "results.q_burst_length",
   fly: "results.q_fly", rare: "results.q_rare", exposure: "results.q_exposure" });
@@ -822,7 +824,7 @@ const Inspector = forwardRef<HTMLElement, { p: PhotoRow; st: RowState; marks: Ma
               <dt>{t("results.head_sharp")}</dt><dd>{sharpTxt(r!.sharpness)}{r!.sharpness_region && <span className="ref">{t("results.sharp_where", { where: region(r!.sharpness_region) })}</span>}</dd>
               <dt>{t("results.aes")}</dt><dd>{r!.aesthetic != null ? r!.aesthetic.toFixed(2) : "—"} <span className="ref">{t("results.for_reference")}</span></dd>
               <dt>{t("results.local_rarity")}</dt><dd title={rarityNote()}>{r!.rarity ? <><b>{rarityText(r!.rarity.label)}</b>{r!.rarity.region && <span className="ref"> · {r!.rarity.region}</span>}{r!.rarity.note && <span className="ref">{t("results.paren", { x: rarityText(r!.rarity.note) })}</span>}</> : "—"}
-                <span className="ref" style={{ display: "block" }}>{t("results.local_rarity_note")}</span></dd>
+                <span className="ref" style={{ display: "block" }}>{t("results.local_rarity_note")} · <a href={RARITY_SOURCES} target="_blank" rel="noopener noreferrer">{t("results.rarity_sources")}</a></span></dd>
               <dt>{t("results.threat")}</dt><dd>{r!.rarity?.iucn ? <b>{t("results.iucn_line", { name: iucnText(r!.rarity.iucn), code: r!.rarity.iucn })}</b> : "—"}
                 <span className="ref" style={{ display: "block" }}>{t("results.threat_note")}</span></dd>
               {p.quality && <><dt>{t("results.overall")}</dt><dd><b>{p.quality.q.toFixed(2)}</b>
