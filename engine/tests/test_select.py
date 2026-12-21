@@ -119,9 +119,23 @@ def test_species_floor_respects_the_weak_floor():
 
 def test_floor_photos_are_marked_for_the_summary():
     ps = [photo(10.0 * i, sp="Big x", sharp=3.0, aes=0.7) for i in range(40)] + [photo(9000.0, sp="Lone y", sharp=1.5, aes=0.5)]
-    o = run(ps, keep=10)
+    o = run(ps, keep=10, sight_gap=0)                                   # the species floor alone (no sighting floor)
     assert o[40]["stars"] > 0 and o[40]["q_parts"].get("floor") == 1
 
+
+def test_every_sighting_keeps_its_best_frame_within_the_budget():
+    # scan 31: a perched hawk's sequences end with nothing because the scan's flight shots (+ fly_boost) fill the budget
+    fly = [photo(0.5 * k + 10 * (k // 10), sp="Flyer x", sharp=2.5 + 0.1 * (k % 10), aes=0.7, fly=0.9) for k in range(200)]
+    perched = [photo(50000.0 + 60 * s + 0.5 * k, sp="Hawk x", sharp=2.0 + 0.1 * k, aes=0.45) for s in range(3) for k in range(10)]
+    ps = fly + perched + [photo(40000.0, sp="Hawk x", sharp=3.0, aes=0.7, fly=0.9)]
+    n = lambda o, a, b: sum(1 for x in o[a:b] if (x["stars"] or 0) > 0)              # noqa: E731
+    off = run(ps, keep=10, sight_gap=0)
+    assert n(off, 200, 230) == 0                                                          # before: 0 of the 3 sightings
+    o = run(ps, keep=10)
+    assert [n(o, 200 + 10 * s, 210 + 10 * s) for s in range(3)] == [1, 1, 1]
+    assert all((o[209 + 10 * s]["stars"] or 0) > 0 for s in range(3))                    # each one's best (sharpest) frame
+    assert n(o, 0, len(ps)) == round(0.10 * len(ps)) <= n(off, 0, len(ps))                # paid for inside the budget
+    assert n(run(ps, keep=10, sight_cap=0), 200, 230) == 0
 
 
 def test_either_will_do_only_for_frames_that_really_look_alike():
@@ -148,3 +162,20 @@ def test_each_strategy_reads_its_own_aesthetic_weight():
     q = lambda **cfg: [x["q"] for x in run(ps, **cfg)]                    # noqa: E731
     assert q(w_aes=0.9) == q() != q(w_aes_select=0.9)
     assert q(strategy="quota", w_aes_select=0.9) == q(strategy="quota") != q(strategy="quota", w_aes=0.9)
+
+
+def test_an_eye_off_the_bird_is_no_eye():
+    # a tiny bird whose eye point landed on the ground beside it: the "head sharpness" measured there must not beat the
+    # frames whose eye is on the bird (scan 31, Burrowing Owl DSC05949: eye_p 0.92, sharpness 9 against 4-5)
+    ps = [photo(0.3 * k, sharp=4.0 + 0.1 * k, area=0.002, beak=[0.43, 0.42]) for k in range(6)]
+    for p in ps:
+        p["eye"] = [0.42, 0.42]                                          # on the bird (box [0.4, 0.4, 0.445, 0.445])
+    ps[0]["sharpness"] = 9.0
+    ps[0]["eye"] = [0.38, 0.5]                                           # left of the box [0.4, 0.445]
+    ps += [photo(100.0 + 60 * j, sp=f"R{j} x", sharp=2.5) for j in range(14)]
+    o = run(ps)
+    assert o[0]["q_parts"]["eye"] == 0 and o[0]["q_parts"]["sharp_burst"] is None
+    assert o[0]["q"] < sorted(x["q"] for x in o[1:6])[2] and o[0]["burst_rank"] > 1
+    assert o[1]["q_parts"]["eye"] == 0.9
+    ps[0]["eye"] = [0.42, 0.42]                                          # on the bird: it wins its burst as before
+    assert run(ps)[0]["q"] > max(x["q"] for x in run(ps)[1:6])

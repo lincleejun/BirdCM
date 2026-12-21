@@ -188,3 +188,20 @@ def test_aesthetic_takes_only_rgb_uint8_224_as_made():
     for bad in (np.full((224, 224, 3), 128, np.float32), np.full((224, 224, 3), 128, np.uint16), np.full((224, 224, 1), 128, np.uint8)):
         with pytest.raises(TypeError):                   # Image.fromarray refuses it, as the old code did
             tw.aesthetic([bad])
+
+
+def test_a_hint_runs_the_detector_on_a_crop_and_maps_its_box_back():
+    import numpy as np
+    from concurrent.futures import Future
+    e = fake_engine()
+    seen = []
+    e.detector = lambda frames: seen.extend(f.shape for f in frames) or [[(0.6, (0.25, 0.25, 0.75, 0.75))] for _ in frames]
+    d = {"frame": np.zeros((1365, 2048, 3), np.uint8), "gray": None, "width": 2048, "height": 1365, "orientation": 1, "source": "fake"}
+    fut = Future()
+    fut.set_result({})
+    hint = [0.5, 0.4, 0.53, 0.46]                                         # long side 82 px -> a 491 px square
+    _, r, _ = next(e._gpu([({"id": 1, "path": "/x/1", "size": 1, "mtime_ns": 1, "hint": hint}, d)], {"/x/1": fut}, None))
+    assert seen == [(491, 491, 3)]
+    x0, y0, x1, y1 = r["boxes"][0]["box"]                                  # the crop's middle half, in whole-frame terms
+    assert abs((x0 + x1) / 2 - 0.515) < 0.002 and abs((y0 + y1) / 2 - 0.43) < 0.002 and abs((x1 - x0) * 2048 - 245.5) < 1
+    assert r["rescue"] == {"hint": hint, "found": True} and not r["rejected"]

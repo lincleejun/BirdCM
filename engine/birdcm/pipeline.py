@@ -40,6 +40,7 @@ DECODE_TIMEOUT = 120.0          # seconds one decode may run before its pool is 
 GPU_WAIT = 0.2                  # a partial GPU batch waits at most this long for more frames
 EXIF_CHUNK = 16
 MAX_BOXES = 5            # boxes looked at per photo (strongest first); ponytail: raise if flocks matter
+RESCUE_GAP, RESCUE_PLACE, RESCUE_ZOOM, RESCUE_MIN = 30.0, 0.05, 6.0, 320   # rescue_hints / rescue_crop
 
 
 # Data hashes of earlier releases whose results are the same as now (only display-only inputs changed): a stored
@@ -58,7 +59,7 @@ def fingerprint(region, model_digest: str | None = None, data: str | None = None
     stored result is reused only when this and the file's (size, mtime) match. An Engine passes the digest of the
     manifest it actually loaded (Engine.fingerprint)."""
     from birdcm import detect, tower
-    cfg = {**SETTINGS, "det": [detect.FLOOR, detect.SECOND, detect.SECOND_TOP] + ([list(detect.TIERS)] if detect.CROP else []),
+    cfg = {**SETTINGS, "rescue": [RESCUE_GAP, RESCUE_PLACE, RESCUE_ZOOM, RESCUE_MIN], "det": [detect.FLOOR, detect.SECOND, detect.SECOND_TOP] + ([list(detect.TIERS)] if detect.CROP else []),
            "level": [tower.SPECIES_P, tower.SPECIES_MARGIN, tower.GENUS_P]}
     data = data or hashlib.sha256(b"".join(f.read_bytes() for f in (geo.REGIONS, geo.COUNTRIES, geo.INDEX, geo.GRID_FILE, geo.BOUNDARIES))).hexdigest()[:16]
     from birdcm import rarity
@@ -293,9 +294,14 @@ class Engine:
         head sharpness (CPU, on the detail-resolution grey) and the whole-photo aesthetic pass. Failures are per photo."""
         t = time.perf_counter()
         forced = [it.get("boxes") for it, _ in batch]
-        need = [d["frame"] for (it, d), f in zip(batch, forced) if f is None]
+        views = [rescue_crop(d["frame"], it["hint"]) if it.get("hint") else (d["frame"], None) for it, d in batch]
+        need = [v for (v, _), f in zip(views, forced) if f is None]
         found = iter(per_item(self.detector, need))
         dets = [[(1.0, tuple(b)) for b in f] if f is not None else next(found) for f in forced]
+        for k, (_, at) in enumerate(views):                  # a rescue crop's boxes back into the whole frame
+            if at is not None and not isinstance(dets[k], Exception):
+                x, y, w, h = at
+                dets[k] = [(sc, (x + b[0] * w, y + b[1] * h, x + b[2] * w, y + b[3] * h)) for sc, b in dets[k]]
         self._sync()
         self._add("detect", time.perf_counter() - t)
         t = time.perf_counter()
@@ -359,7 +365,9 @@ class Engine:
                 built.append((it, None, _err(e)))
         self._add("post", time.perf_counter() - t)
         t = time.perf_counter()
-        for _, r, _ in built:
+        for it, r, _ in built:
+            if r and it.get("hint"):
+                r["rescue"] = {"hint": it["hint"], "found": not r["rejected"]}
             if r and r["species"]:
                 r["rarity"] = self.rarity_of(r["species"], r)
                 r["pending"] = [x for x in r["pending"] if x != "rarity"]
@@ -438,6 +446,45 @@ def rarity_for(table, species: dict | None, r: dict) -> dict | None:
     taken = (r.get("exif") or {}).get("taken_at") or ""
     month = int(taken[5:7]) if len(taken) >= 7 and taken[5:7].isdigit() else None
     return table.lookup(species["label"]["sci"], pr.get("lat"), pr.get("lon"), label, month, reg.get("code") if label else None)
+
+
+def rescue_hints(rows: list[dict]) -> dict[int, list[float]]:
+    """rows: {id, result} of one scan -> id: where to look again, for the photos where the detector found nothing
+    (rejected, no box, not looked at again yet) while the two nearest frames in time of the same camera, at most
+    RESCUE_GAP s away, both hold a subject at the same place (centres within RESCUE_PLACE): the nearest one's box.
+    A small bird on the ground is found in some frames of a sequence and missed in the others (scan 31: a Burrowing
+    Owl at 0.2 % of the frame, 22 of 91 frames); the frames with nothing near them are not looked at again."""
+    from birdcm.stars import _seconds
+
+    def cam(x):
+        return (x.get("exif") or {}).get("camera_id") or (x.get("exif") or {}).get("camera") or ""
+    timed = {}
+    for r in rows:
+        x = r.get("result")
+        t = _seconds((x or {}).get("exif", {}).get("taken_at")) if x else None
+        if t is not None:
+            timed[r["id"]] = (t, x)
+    subj = [(t, x) for t, x in timed.values() if not x.get("rejected") and x.get("subject") is not None]
+    out = {}
+    for i, (t, x) in timed.items():
+        if not x.get("rejected") or x.get("boxes") or "rescue" in x:
+            continue
+        near = sorted((abs(u - t), y["boxes"][y["subject"]]["box"]) for u, y in subj if cam(y) == cam(x) and abs(u - t) <= RESCUE_GAP)[:2]
+        if len(near) == 2:
+            (a, b) = ([(v[0] + v[2]) / 2, (v[1] + v[3]) / 2] for _, v in near)
+            if abs(a[0] - b[0]) <= RESCUE_PLACE and abs(a[1] - b[1]) <= RESCUE_PLACE:
+                out[i] = near[0][1]
+    return out
+
+
+def rescue_crop(frame: np.ndarray, hint: list[float]) -> tuple[np.ndarray, tuple[float, float, float, float]]:
+    """The frame cut around a hint box: a square RESCUE_ZOOM times its long side (at least RESCUE_MIN px), inside the
+    frame, so the detector sees the small bird several times larger. -> (crop, (x0, y0, w, h) normalised)."""
+    fh, fw = frame.shape[:2]
+    side = int(min(max(RESCUE_ZOOM * max((hint[2] - hint[0]) * fw, (hint[3] - hint[1]) * fh), RESCUE_MIN), fw, fh))
+    cx, cy = (hint[0] + hint[2]) / 2 * fw, (hint[1] + hint[3]) / 2 * fh
+    x0, y0 = int(min(max(cx - side / 2, 0), fw - side)), int(min(max(cy - side / 2, 0), fh - side))
+    return frame[y0:y0 + side, x0:x0 + side], (x0 / fw, y0 / fh, side / fw, side / fh)
 
 
 def _err(e: Exception) -> str:
