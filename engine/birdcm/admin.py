@@ -364,10 +364,13 @@ def models_status(remote: bool = True, opener=None) -> dict:
     from birdcm import models
     own = config.cache_dir() / "models"
     files = []
-    for e in models.manifest()["file"]:
-        p = models.locate(e)
+    found = [(e, models.locate(e)) for e in models.manifest()["file"]]
+    have = {e["role"] for e, p in found if p}
+    for e, p in found:
         if p:
             state = "present"
+        elif models.replaced(e, have):                         # another installed file fills its role
+            state = "superseded"
         elif not e.get("released", True):                     # the manifest says so: no network needed
             state = "not_released"
         else:                                                 # the manifest may be older than the release page
@@ -455,10 +458,15 @@ def models_fetch(emit=lambda o: print(json.dumps(o, ensure_ascii=False), flush=T
         emit({"finished": True, "failed": 1, "error": t("admin.fetch_busy")})
         return 1
     failed = 0
-    for e in models.manifest()["file"]:
+    found = [(e, models.locate(e)) for e in models.manifest()["file"]]
+    have = {e["role"] for e, p in found if p}
+    for e, p in found:
         name = e["name"]
-        if models.locate(e):
+        if p:
             emit({"file": name, "state": "present"})
+            continue
+        if models.replaced(e, have):
+            emit({"file": name, "state": "superseded"})
             continue
         if not e.get("released", True):
             emit({"file": name, "state": "not_released"})

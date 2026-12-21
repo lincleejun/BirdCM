@@ -356,11 +356,11 @@ struct SettingsView: View {
                     HStack {
                         VStack(alignment: .leading) {
                             Text(f.name).font(.callout)
-                            if f.optional && f.state != "present" { Text(f.effect).font(.caption).foregroundStyle(.secondary) }
+                            if f.optional && f.state != "present" && f.state != "superseded" { Text(f.effect).font(.caption).foregroundStyle(.secondary) }
                         }
                         Spacer()
                         Text(size(f.bytes)).foregroundStyle(.secondary).monospacedDigit()
-                        Text(["present": L("已就绪", "Ready"), "missing": L("缺少", "Missing"), "not_released": L("尚未发布", "Not released")][f.state] ?? f.state)
+                        Text(["present": L("已就绪", "Ready"), "missing": L("缺少", "Missing"), "not_released": L("尚未发布", "Not released"), "superseded": L("已有替代", "Replaced")][f.state] ?? f.state)
                             .foregroundStyle(f.state == "present" ? .green : f.state == "missing" ? .orange : .secondary)
                             .frame(width: 64, alignment: .trailing)
                     }

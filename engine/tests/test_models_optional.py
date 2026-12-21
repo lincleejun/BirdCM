@@ -41,3 +41,32 @@ def test_no_rarity_table_reads_as_unavailable():
     from birdcm.pipeline import rarity_for
     sp = {"level": "species", "label": {"sci": "A b"}}
     assert rarity_for(None, sp, {})["label"] == "不可用"          # not 数据不足: that is a real gap in GBIF's records
+
+
+def test_two_files_for_one_role_the_first_here_is_used(tmp_path, monkeypatch):
+    """The unfiltered global rarity table (not released) and the open one (released) fill one role: the first that is
+    here is used everywhere, the other is superseded (not missing, not fetched, not in the fingerprint)."""
+    import hashlib
+    from birdcm import admin
+    data = {"full.sqlite": b"full", "open.sqlite": b"open"}
+    (tmp_path / "m").mkdir()
+    man = tmp_path / "models.toml"
+    man.write_text("".join(f'[[file]]\nname = "{n}"\nrole = "rarity-global"\noptional = true\nreleased = {r}\n'
+                           f'url = "https://example.invalid/{n}"\nsha256 = "{hashlib.sha256(d).hexdigest()}"\nbytes = {len(d)}\n'
+                           for (n, d), r in zip(data.items(), ("false", "true"))))
+    monkeypatch.setattr(models, "MANIFEST", man)
+    monkeypatch.setenv("BIRDCM_MODEL_DIR", str(tmp_path / "m"))
+    monkeypatch.setenv("BIRDCM_CACHE_DIR", str(tmp_path / "cache"))
+    (tmp_path / "m" / "open.sqlite").write_bytes(b"open")              # a stranger: only the released one
+    only_open = models.digest()
+    assert models.paths()["rarity-global"].name == "open.sqlite" and models.status()["optional_missing"] == []
+    st = {f["name"]: f["state"] for f in admin.models_status(remote=False)["files"]}
+    assert st == {"full.sqlite": "superseded", "open.sqlite": "present"}
+    (tmp_path / "m" / "full.sqlite").write_bytes(b"full")              # the owner: the unfiltered one comes first
+    from birdcm import rarity
+    assert models.paths()["rarity-global"].name == "full.sqlite" == rarity.table_path().name
+    both = models.digest()
+    (tmp_path / "m" / "open.sqlite").unlink()
+    assert models.digest() == both != only_open                         # the unused second file does not count
+    logs = []
+    assert models.fetch(logs.append) == 0 and not any("download" in x for x in logs)

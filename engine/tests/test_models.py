@@ -63,7 +63,7 @@ bytes = 12
     assert models.fetch(log=lambda *_: None) == 1
     dest = tmp_path / "cache" / "models"
     assert (dest / "good.bin").read_bytes() == b"good weights"
-    assert sorted(p.name for p in dest.iterdir()) == ["good.bin"]          # no bad file, no .part left
+    assert sorted(p.name for p in dest.iterdir() if not p.name.startswith(".")) == ["good.bin"]   # no bad file, no .part left
     st = models.status()
     assert not st["ready"] and st["missing"] == ["bad.bin"]
 

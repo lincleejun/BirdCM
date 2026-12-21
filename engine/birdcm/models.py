@@ -5,7 +5,6 @@ import hashlib
 import json
 import os
 import tomllib
-import urllib.request
 from pathlib import Path
 
 from birdcm import config
@@ -77,6 +76,13 @@ def effect(role: str) -> str:
     return t(OPTIONAL_EFFECT[role]) if role in OPTIONAL_EFFECT else ""
 
 
+def replaced(e: dict, have: set[str]) -> bool:
+    """An entry that is not here but whose role another installed file fills (two tables for one role, e.g. the open
+    global rarity table and the unfiltered one), or the US / CA / CN table once a global one is here: nothing to fetch,
+    nothing missing."""
+    return e["role"] in have or (e["role"] == "rarity" and "rarity-global" in have)
+
+
 def status() -> dict:
     """{"ready": bool (every required file is here), "files": [{name, role, path|None, optional, released}],
     "missing": [required names], "optional_missing": [{name, role, released, effect}], "fetch": command}"""
@@ -85,8 +91,7 @@ def status() -> dict:
     missing = [f["name"] for f in files if not f["path"] and not f["optional"]]
     have = {f["role"] for f in files if f["path"]}
     opt = [{"name": f["name"], "role": f["role"], "released": f["released"], "effect": effect(f["role"])}
-           for f in files if not f["path"] and f["optional"]
-           and not (f["role"] == "rarity" and "rarity-global" in have)]      # the global table replaces the older one
+           for f in files if not f["path"] and f["optional"] and not replaced(f, have)]
     return {"ready": not missing, "files": files, "missing": missing, "optional_missing": opt, "fetch": "birdcm models fetch",
             "fetch_hint": t(FETCH_HINT)}
 
@@ -101,7 +106,7 @@ def paths() -> dict[str, Path]:
             if not e.get("optional"):
                 missing.append(e["name"])
         else:
-            out[e["role"]] = p
+            out.setdefault(e["role"], p)               # two files for one role: the first in models.toml (rarity.table_path)
     if missing:
         e = FileNotFoundError(t("models.missing", names=", ".join(missing), hint=t(FETCH_HINT)))
         e.msg = R("models.missing", names=", ".join(missing), hint=R(FETCH_HINT))     # stored by the queue: i18n.text
@@ -113,38 +118,39 @@ def digest() -> str:
     """The models' part of the result fingerprint: which file (sha256) fills which role; an optional file that is not
     here counts as absent, so results made with and without it never mix. An entry marked neutral_when_absent (added
     to the manifest later) leaves the digest as it was while it is absent: adding it must not make every scan stale."""
-    roles = sorted((e["role"], e["sha256"] if not e.get("optional") or locate(e) else "absent") for e in manifest()["file"]
-                   if not (e.get("neutral_when_absent") and not locate(e)))
+    roles, filled = [], set()
+    for e in manifest()["file"]:
+        here = locate(e)
+        if e["role"] in filled or (e.get("neutral_when_absent") and not here):
+            continue                                   # a role's second file (the first one here is used) or neutral
+        if here:
+            filled.add(e["role"])
+        roles.append((e["role"], e["sha256"] if not e.get("optional") or here else "absent"))
+    roles = sorted(set(roles) - {(r, "absent") for r in filled})
     return hashlib.sha256(json.dumps(roles).encode()).hexdigest()[:16]
 
 
 def fetch(log=print) -> int:
-    """Download every missing file to <cache>/models: stream to a .part file, check sha256, then rename."""
-    dest = config.cache_dir() / "models"
-    dest.mkdir(parents=True, exist_ok=True)
-    failed = 0
-    for e in manifest()["file"]:
-        if not e.get("released", True) and not locate(e):
-            log(f"skip {e['name']}: {t('models.skip_unreleased', effect=effect(e['role']))}")
-            continue
-        if locate(e):
-            log(f"ok       {e['name']}")
-            continue
-        part = dest / (e["name"] + ".part")
-        log(f"download {e['name']} ({e['bytes'] / 1e6:.0f} MB) <- {e['url']}")
-        try:
-            h = hashlib.sha256()
-            with urllib.request.urlopen(e["url"], timeout=60) as r, open(part, "wb") as f:
-                while chunk := r.read(1 << 20):
-                    f.write(chunk)
-                    h.update(chunk)
-            if h.hexdigest() != e["sha256"]:
-                raise ValueError(f"sha256 mismatch: {h.hexdigest()}")
-            part.rename(dest / e["name"])
-            remember(dest / e["name"], e["sha256"])
-            log(f"ok       {e['name']}")
-        except Exception as err:  # noqa: BLE001 - report and go on with the next file
-            part.unlink(missing_ok=True)
-            log(f"FAILED   {e['name']}: {err}")
-            failed += 1
-    return failed
+    """`birdcm models fetch`: the app's download (admin.models_fetch: resumable .part, sha256, one fetch at a time under
+    its lock), reported as lines. Returns the number of failures."""
+    from birdcm import admin
+    started = set()
+
+    def emit(o: dict) -> None:
+        n, st = o.get("file"), o.get("state")
+        if o.get("finished"):
+            if o.get("error"):
+                log(f"FAILED   {o['error']}")
+        elif st == "present":
+            log(f"ok       {n}")
+        elif st == "not_released":
+            e = next((e for e in manifest()["file"] if e["name"] == n), {"role": ""})
+            log(f"skip {n}: {t('models.skip_unreleased', effect=effect(e['role']))}")
+        elif st == "superseded":
+            log(f"skip     {n}")
+        elif st == "failed":
+            log(f"FAILED   {n}: {o.get('error')}")
+        elif n and n not in started:
+            started.add(n)
+            log(f"download {n} ({o['total'] / 1e6:.0f} MB, {o['done'] / 1e6:.0f} MB already here)")
+    return admin.models_fetch(emit)
