@@ -14,6 +14,8 @@ def digest(p):
 # the open table: CC0 / CC BY 4.0 GBIF records only (bioclip-bird release/DATA-LICENSE.md), same as models.toml
 if digest(rarity)!='fe7a87f897fbfe7b5c15e68df64efda497e0b5fd00b6a3414df1d0aba8e56737':
     raise SystemExit('RARITY_SOURCE SHA256 does not match the open global table (rarity-global-open.sqlite).')
+if not rarity.with_name('DATA-LICENSE.md').is_file():
+    raise SystemExit('DATA-LICENSE.md must be next to RARITY_SOURCE (it ships with the table).')
 staging=root/'build/model-source'; staging.mkdir(parents=True,exist_ok=True)
 out=root/'Models'; out.mkdir(exist_ok=True)
 manifest=json.loads((root/'tools/model-assets.json').read_text())

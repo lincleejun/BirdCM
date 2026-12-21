@@ -114,6 +114,7 @@ MSG: dict[str, tuple[str, str]] = {
     "models.skip_unreleased": ("还没有发布（{effect}）", "not released yet ({effect})"),
     # ---- cli.py ----
     "cli.unreleased": ("未发布 ", "unrel. "),
+    "cli.superseded": ("已替代 ", "repl.  "),
     "cli.optional_missing": ("可选缺 ", "opt.   "),
     "cli.unreleased_list": ("这 {n} 个文件还没有发布：{names}。没有它们也能扫描，但淘汰和星级会不同：", "These {n} files are not released yet: {names}. Scans still run without them, but rejections and stars differ:"),
     "cli.list_sep": ("、", ", "),

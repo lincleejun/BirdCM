@@ -47,8 +47,9 @@ def main(argv: list[str] | None = None) -> int:
         if a.action == "fetch":
             return 1 if models.fetch() else 0
         st = models.status()
+        have = {f["role"] for f in st["files"] if f["path"]}
         for f in st["files"]:
-            tag = t("cli.ok") if f["path"] else t("cli.unreleased") if not f["released"] else t("cli.optional_missing") if f["optional"] else t("cli.missing_file")
+            tag = t("cli.ok") if f["path"] else t("cli.superseded") if models.replaced(f, have) else t("cli.unreleased") if not f["released"] else t("cli.optional_missing") if f["optional"] else t("cli.missing_file")
             print(f"{tag} {f['role']:22s} {f['path'] or f['name']}")
         unrel = [o for o in st["optional_missing"] if not o["released"]]
         if unrel:

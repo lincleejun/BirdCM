@@ -40,7 +40,7 @@ def test_fetch_checks_sha256(tmp_path, monkeypatch):
     src = tmp_path / "src"
     src.mkdir()
     (src / "good.bin").write_bytes(b"good weights")
-    (src / "evil.bin").write_bytes(b"tampered")
+    (src / "evil.bin").write_bytes(b"tampered!!!!")          # same length, wrong bytes
     sha = hashlib.sha256(b"good weights").hexdigest()
     man = tmp_path / "models.toml"
     man.write_text(f'''

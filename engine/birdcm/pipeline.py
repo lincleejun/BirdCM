@@ -121,6 +121,7 @@ class Engine:
                            clear=str(p["clear"]) if "clear" in p else None,           # optional files: models.OPTIONAL_EFFECT
                            aesthetic=str(p["aesthetic"]) if "aesthetic" in p else None)
         self.geo = geo.Geo(str(p["geo"]), self.tower.sci)
+        rarity_mod._table.clear()                       # read again: an earlier call may predate a download
         self.rarity = rarity_mod.table()                # the global table when installed, else US / CA / CN
         self.exif, self._own_exif = exif or decode.ExifTool(), exif is None
         self.workers, self.det_batch, self.tower_batch, self.mode = workers, det_batch, tower_batch, mode

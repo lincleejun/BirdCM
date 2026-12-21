@@ -156,6 +156,8 @@ class Scheduler:
             self.store.set_state(sid, "paused", when=("stopping",))
         elif state == "running" and not self.store.unfinished(sid):
             self.rescue(sid, fp, scan["region"])
+            if self._quit.is_set():
+                return False                                   # the next start finalizes it (state still running)
             if self.store.state(sid) == "running":
                 self.finalize(sid)
             elif self.store.state(sid) == "stopping":

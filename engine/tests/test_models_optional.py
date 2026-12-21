@@ -70,3 +70,22 @@ def test_two_files_for_one_role_the_first_here_is_used(tmp_path, monkeypatch):
     assert models.digest() == both != only_open                         # the unused second file does not count
     logs = []
     assert models.fetch(logs.append) == 0 and not any("download" in x for x in logs)
+
+
+def test_a_download_cut_short_keeps_its_part(tmp_path, monkeypatch):
+    """The server closes the connection early (http.client then returns b"", no error): the .part stays for a resume."""
+    import hashlib, io
+    from birdcm import admin
+    data = b"x" * 1000
+    man = tmp_path / "models.toml"
+    man.write_text(f'[[file]]\nname = "a.bin"\nrole = "a"\nurl = "https://example.invalid/a"\nsha256 = "{hashlib.sha256(data).hexdigest()}"\nbytes = 1000\n')
+    monkeypatch.setattr(models, "MANIFEST", man)
+    monkeypatch.setenv("BIRDCM_CACHE_DIR", str(tmp_path / "cache"))
+    monkeypatch.delenv("BIRDCM_MODEL_DIR", raising=False)
+
+    class Short(io.BytesIO):
+        status, headers = 200, {}
+        def __enter__(self): return self
+        def __exit__(self, *a): return False
+    assert admin.models_fetch(lambda o: None, opener=lambda req, timeout: Short(data[:400])) == 1
+    assert (tmp_path / "cache" / "models" / "a.bin.part").stat().st_size == 400

@@ -349,7 +349,8 @@ def download_progress(files: list[dict]) -> dict:
     (they are kept between attempts, admin.models_fetch)."""
     from birdcm import admin
     size = {e["name"]: e["bytes"] for e in models.manifest()["file"]}
-    todo = [f["name"] for f in files if not f["path"] and f["released"]]
+    have = {f.get("role") for f in files if f["path"]}
+    todo = [f["name"] for f in files if not f["path"] and f["released"] and not models.replaced(f, have)]
     d = config.cache_dir() / "models"
     got = sum(size[f["name"]] for f in files if f["path"] and Path(f["path"]).parent == d)   # this download's finished files
 
@@ -432,9 +433,9 @@ def create_app(port: int = 8765, token: str | None = None, store: Store | None =
         """ready = the files are here; engine = loading | ready | error (loaded in the background at start-up)."""
         st = models.status()
         no_files = sched.state == "error" and (i18n.text(sched.load_error) or "").startswith("FileNotFoundError")
-        if st["ready"] and no_files:
-            sched.retry()                              # the missing files were downloaded meanwhile: load, no click needed
         dl = download_progress(st["files"])
+        if st["ready"] and no_files and not dl["active"]:
+            sched.retry()                              # the files were downloaded meanwhile (and the fetch is over): load
         # files not here yet is not an error: "downloading" (a models-fetch runs) or "missing" (none runs: start one)
         engine = ("downloading" if dl["active"] else "missing") if no_files and not st["ready"] else sched.state
         return {**st, "exiftool": decode.ExifTool.available(), "engine_error": i18n.text(sched.engine_error),

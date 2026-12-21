@@ -438,6 +438,8 @@ def _download(e: dict, part: Path, opener, emit) -> str:
                 if time.monotonic() - last > 0.25:
                     last = time.monotonic()
                     emit({"file": name, "done": done, "total": total})
+    if done < total:                                           # the server closed early (http.client returns b""): resume later
+        raise ConnectionError(f"{done} / {total} bytes")
     return h.hexdigest()
 
 
@@ -455,6 +457,7 @@ def models_fetch(emit=lambda o: print(json.dumps(o, ensure_ascii=False), flush=T
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
     except BlockingIOError:
         os.close(lock)
+        emit({"file": "", "state": "failed", "error": t("admin.fetch_busy")})
         emit({"finished": True, "failed": 1, "error": t("admin.fetch_busy")})
         return 1
     failed = 0

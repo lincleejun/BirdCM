@@ -80,7 +80,8 @@ def replaced(e: dict, have: set[str]) -> bool:
     """An entry that is not here but whose role another installed file fills (two tables for one role, e.g. the open
     global rarity table and the unfiltered one), or the US / CA / CN table once a global one is here: nothing to fetch,
     nothing missing."""
-    return e["role"] in have or (e["role"] == "rarity" and "rarity-global" in have)
+    r = e.get("role")
+    return bool(r) and (r in have or (r == "rarity" and "rarity-global" in have))
 
 
 def status() -> dict:

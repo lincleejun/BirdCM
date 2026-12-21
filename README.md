@@ -118,7 +118,8 @@
 | 鸟种的 Wikipedia 条目名、Commons 文件名 | Wikipedia / Wikimedia（zh/en.wikipedia.org、commons.wikimedia.org、upload/thumb.wikimedia.org） | 打开一个鸟种页时（已缓存且够新就不再问） | **开** | 鸟种页「物种参考」一行，取消「在线资料（Wikipedia / Wikimedia）」 |
 | 检查更新：一个不带任何信息的请求（不带 cookie、安装编号、当前版本号） | GitHub（api.github.com） | 每天最多一次 | 关 | 鸟种页「物种参考」一行，「检查更新（GitHub）」 |
 | 鸟种页的 eBird、Wikipedia 等链接（含学名） | 对应网站 | 只在你点链接时，由浏览器打开 | — | 不点即可 |
-| 「报告问题…」：GitHub 新建问题页，预填观羽版本和 macOS 版本（没有路径、日志或别的信息） | GitHub（github.com），由浏览器打开 | 只在你点菜单栏里的「报告问题…」时 | — | 不点即可；页面打开后不提交也不会发出 |
+| 结果页稀有度一栏的「数据来源」链接（稀有度表的发布页：许可和数据发布者名单） | GitHub（github.com），由浏览器打开 | 只在你点链接时 | — | 不点即可 |
+| 「报告问题…」：GitHub 新建问题页，预填观羽版本和 macOS 版本（没有路径、日志或别的信息） | GitHub（github.com），由浏览器打开 | 只在你点菜单栏里的「报告问题…」时 | — | 不点即可；版本号在网址里，页面一打开 GitHub 就收到它们；问题内容不提交就不会发出 |
 
 「物种参考」这一行在记录里任一鸟种的页面上，三个开关都在这里，旁边还有「删除网络缓存」。
 
@@ -305,7 +306,8 @@ These features do use the network. Every request shows your IP address to the se
 | The species' Wikipedia article title and Commons file name | Wikipedia / Wikimedia (zh/en.wikipedia.org, commons.wikimedia.org, upload/thumb.wikimedia.org) | When you open a species page (not again while the cache is fresh) | **On** | Species reference row: untick "Online reference (Wikipedia / Wikimedia)" |
 | Update check: a request carrying nothing (no cookie, install id or current version) | GitHub (api.github.com) | At most once a day | Off | Species reference row: "Check for updates (GitHub)" |
 | eBird, Wikipedia and other links on a species page (with the scientific name) | That website | Only when you click, in your browser | — | Don't click |
-| "Report a problem…": a new GitHub issue page prefilled with the GuanYu and macOS versions (no paths, log or anything else) | GitHub (github.com), opened in your browser | Only when you click "Report a problem…" in the menu | — | Don't click; nothing is sent unless you submit the issue |
+| The "Data" link under local rarity on the results page (the rarity table's release page: licence and publisher list) | GitHub (github.com), opened in your browser | Only when you click | — | Don't click |
+| "Report a problem…": a new GitHub issue page prefilled with the GuanYu and macOS versions (no paths, log or anything else) | GitHub (github.com), opened in your browser | Only when you click "Report a problem…" in the menu | — | Don't click; the versions are in the URL, so GitHub receives them when the page opens; the issue text is sent only if you submit it |
 
 The Species reference row is on every species page in your records; all three switches and "Delete network cache" are there.
 
