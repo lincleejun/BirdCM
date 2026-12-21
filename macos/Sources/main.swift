@@ -264,7 +264,7 @@ func size(_ n: Int64) -> String { ByteCountFormatter.string(fromByteCount: n, co
         case .stopped: return L("已停止", "Stopped")
         case .starting: return L("启动中…", "Starting…")
         case .running(let p):
-            let m = loaded?.engine == "loading" ? L(" · 模型加载中…", " · loading models…") : loaded?.engine == "error" ? L(" · 模型出错（页面顶栏可重试）", " · model error (retry from the page’s top bar)") : loaded?.engine == "ready" ? L(" · 模型就绪", " · models ready") : ""
+            let m = loaded?.engine == "loading" ? L(" · 模型加载中…", " · loading models…") : loaded?.engine == "downloading" ? L(" · 模型下载中", " · downloading models") : loaded?.engine == "missing" ? L(" · 等待模型下载", " · waiting for the models") : loaded?.engine == "error" ? L(" · 模型出错（页面顶栏可重试）", " · model error (retry from the page’s top bar)") : loaded?.engine == "ready" ? L(" · 模型就绪", " · models ready") : ""
             return L("运行中 · 端口 \(p)\(m)", "Running · port \(p)\(m)")
         case .stopping: return L("正在停止…", "Stopping…")
         case .failed(let why): return L("出错：\(why)", "Error: \(why)")
@@ -467,6 +467,7 @@ struct MenuView: View {
         else if e.models?.missing.isEmpty == false { Button(L("下载缺少的模型", "Download missing models")) { e.fetch() } }
         Button(L("设置…", "Settings…")) { Windows.show("settings", L("观羽 设置", "GuanYu Settings"), SettingsView()) }.keyboardShortcut(",")
         Button(L("查看日志", "View log")) { e.openLog() }
+        Button(L("报告问题…", "Report a problem…")) { reportProblem() }
         Toggle(L("登录时启动", "Open at login"), isOn: Binding(get: { login }, set: { on in
             do { try on ? SMAppService.mainApp.register() : SMAppService.mainApp.unregister() } catch {
                 NSAlert(error: error).runModal()
@@ -476,6 +477,33 @@ struct MenuView: View {
         Divider()
         Button(L("退出观羽", "Quit GuanYu")) { NSApp.terminate(nil) }.keyboardShortcut("q")
     }
+}
+
+/// A new GitHub issue, prefilled with the app and macOS versions only: no paths, no log, nothing else about this Mac.
+func reportProblem() {
+    let v = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "?"
+    let os = ProcessInfo.processInfo.operatingSystemVersion
+    var u = URLComponents(string: "https://github.com/lincleejun/BirdCM/issues/new")!
+    u.queryItems = [URLQueryItem(name: "body", value: L("""
+        **发生了什么 / 期望怎样：**
+
+
+        **怎样重现：**
+
+
+        ---
+        观羽 \(v) · macOS \(os.majorVersion).\(os.minorVersion).\(os.patchVersion)
+        """, """
+        **What happened / what you expected:**
+
+
+        **Steps to reproduce:**
+
+
+        ---
+        GuanYu \(v) · macOS \(os.majorVersion).\(os.minorVersion).\(os.patchVersion)
+        """))]
+    if let url = u.url { NSWorkspace.shared.open(url) }
 }
 
 final class AppDelegate: NSObject, NSApplicationDelegate {

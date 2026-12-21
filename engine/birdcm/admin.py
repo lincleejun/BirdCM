@@ -384,13 +384,76 @@ def models_status(remote: bool = True, opener=None) -> dict:
             "dir": str(own)}
 
 
+def fetch_lock_path() -> Path:
+    return config.cache_dir() / "models" / ".fetch.lock"
+
+
+def fetching() -> str | None:
+    """The file a running models-fetch is on ('' between files), None when none runs (it holds .fetch.lock)."""
+    p = fetch_lock_path()
+    try:
+        fd = os.open(p, os.O_RDONLY)
+    except OSError:
+        return None
+    try:
+        fcntl.flock(fd, fcntl.LOCK_SH | fcntl.LOCK_NB)
+        return None
+    except BlockingIOError:
+        return p.read_text(errors="replace").strip()
+    finally:
+        os.close(fd)
+
+
+def _download(e: dict, part: Path, opener, emit) -> str:
+    """Stream e["url"] into part, resuming a kept .part with a Range request (a server that answers 200 instead of 206
+    starts it again). Returns the sha256 of the whole .part."""
+    name, total = e["name"], e["bytes"]
+    have = part.stat().st_size if part.exists() else 0
+    if have > total:                                          # not this manifest's file: start again
+        part.unlink()
+        have = 0
+    h = hashlib.sha256()
+    if have:
+        with open(part, "rb") as f:
+            while chunk := f.read(1 << 20):
+                h.update(chunk)
+    emit({"file": name, "done": have, "total": total})
+    if have == total:                                          # complete, cut off before the rename
+        return h.hexdigest()
+    req = urllib.request.Request(e["url"], headers={"Range": f"bytes={have}-"} if have else {})
+    with opener(req, timeout=60) as r:
+        ranged = have and getattr(r, "status", 200) == 206 and \
+            (r.headers.get("Content-Range") or "").startswith(f"bytes {have}-")
+        if have and not ranged:                                # Range ignored: the whole file comes again
+            have, h = 0, hashlib.sha256()
+        done, last = have, 0.0
+        with open(part, "ab" if have else "wb") as f:
+            while chunk := r.read(1 << 20):
+                f.write(chunk)
+                h.update(chunk)
+                done += len(chunk)
+                if time.monotonic() - last > 0.25:
+                    last = time.monotonic()
+                    emit({"file": name, "done": done, "total": total})
+    return h.hexdigest()
+
+
 def models_fetch(emit=lambda o: print(json.dumps(o, ensure_ascii=False), flush=True), opener=None) -> int:
     """Download every missing file into <cache>/models: .part, sha256, rename. A 404 is 'not_released', not a failure.
+    An interrupted download (network, cancel) keeps its .part and the next fetch resumes it; a .part whose sha256 is
+    wrong is deleted. One fetch at a time (.fetch.lock, which also tells the engine a download is running).
     Progress: {"file", "done", "total"} at most 4 a second. Returns the number of failures."""
     from birdcm import models
     opener = opener or urllib.request.urlopen
     dest = config.cache_dir() / "models"
     dest.mkdir(parents=True, exist_ok=True)
+    lock = os.open(fetch_lock_path(), os.O_RDWR | os.O_CREAT, 0o644)
+    try:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        os.close(lock)
+        emit({"finished": True, "failed": 1, "error": t("admin.fetch_busy")})
+        return 1
     failed = 0
     for e in models.manifest()["file"]:
         name = e["name"]
@@ -400,34 +463,28 @@ def models_fetch(emit=lambda o: print(json.dumps(o, ensure_ascii=False), flush=T
         if not e.get("released", True):
             emit({"file": name, "state": "not_released"})
             continue
+        os.ftruncate(lock, 0)
+        os.pwrite(lock, name.encode(), 0)
         part = dest / (name + ".part")
         try:
-            h, done, last = hashlib.sha256(), 0, 0.0
-            emit({"file": name, "done": 0, "total": e["bytes"]})
-            with opener(e["url"], timeout=60) as r, open(part, "wb") as f:
-                while chunk := r.read(1 << 20):
-                    f.write(chunk)
-                    h.update(chunk)
-                    done += len(chunk)
-                    if time.monotonic() - last > 0.25:
-                        last = time.monotonic()
-                        emit({"file": name, "done": done, "total": e["bytes"]})
-            if h.hexdigest() != e["sha256"]:
+            if _download(e, part, opener, emit) != e["sha256"]:
+                part.unlink(missing_ok=True)                   # corrupt: the next fetch starts from zero
                 raise ValueError(t("admin.sha_mismatch"))
             part.rename(dest / name)
             models.remember(dest / name, e["sha256"])         # the status right after does not hash it again
-            emit({"file": name, "state": "present", "done": done, "total": e["bytes"]})
+            emit({"file": name, "state": "present", "done": e["bytes"], "total": e["bytes"]})
         except urllib.error.HTTPError as err:
+            if err.code == 416:                                # the kept part does not fit the file on the server
+                part.unlink(missing_ok=True)
             if err.code == 404:
                 emit({"file": name, "state": "not_released"})
             else:
                 failed += 1
                 emit({"file": name, "state": "failed", "error": f"HTTP {err.code}"})
-        except Exception as err:  # noqa: BLE001 - report and go on with the next file
+        except Exception as err:  # noqa: BLE001 - report and go on with the next file (the .part stays for a resume)
             failed += 1
             emit({"file": name, "state": "failed", "error": str(err)})
-        finally:
-            part.unlink(missing_ok=True)
+    os.close(lock)
     emit({"finished": True, "failed": failed})
     return failed
 
@@ -473,7 +530,7 @@ def main(argv: list[str]) -> int:
     if a.cmd == "serve":
         return serve(a.port, log=not a.no_log)
     if a.cmd == "models-fetch":
-        signal.signal(signal.SIGTERM, lambda *_: sys.exit(130))     # cancel: the .part file is removed on the way out
+        signal.signal(signal.SIGTERM, lambda *_: sys.exit(130))     # cancel: the .part file stays, the next fetch resumes it
         return 1 if models_fetch() else 0
     try:
         out = {"paths": paths, "usage": usage, "health": health, "stop": stop, "models-status": models_status,

@@ -71,4 +71,5 @@ export interface Scan {
 }
 export interface Snapshot { scan: Scan; photos: PhotoRow[]; cursor: number }
 export interface ModelStatus { ready: boolean; missing: string[]; fetch: string; fetch_hint?: string; exiftool: boolean; engine_error: string | null;
+  download?: { active: boolean; file: string | null; done: number; total: number };
   optional_missing?: { name: string; role: string; released: boolean; effect: string }[] }

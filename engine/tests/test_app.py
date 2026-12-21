@@ -40,6 +40,7 @@ def test_origin_checked_when_present(env):
 def test_writes_need_token(env):
     c, _, tmp = env
     (tmp / "shoot").mkdir()
+    (tmp / "shoot" / "a.jpg").write_bytes(b"x")
     body = {"folder": str(tmp / "shoot")}
     assert c.post("/api/scans", json=body, headers=OK).status_code == 403
     assert c.post("/api/scans", json=body, headers={**OK, "x-birdcm-token": "nope"}).status_code == 403
@@ -175,6 +176,7 @@ def test_singles_upload_switch_delete(env):
 def test_ratio_validated_at_the_api(env):
     c, _, tmp = env
     (tmp / "shoot").mkdir()
+    (tmp / "shoot" / "a.jpg").write_bytes(b"x")
     h = {**OK, "x-birdcm-token": "tok"}
     assert c.post("/api/scans", json={"folder": str(tmp / "shoot"), "ratio": {"p3": "x"}}, headers=h).status_code == 400
     sid = c.post("/api/scans", json={"folder": str(tmp / "shoot")}, headers=h).json()["id"]
@@ -273,6 +275,7 @@ def test_bad_star_settings_are_refused_and_nothing_changes(env):
     c, api, tmp = env
     h = {**OK, "X-BirdCM-Token": "tok"}
     (tmp / "shoot").mkdir()
+    (tmp / "shoot" / "a.jpg").write_bytes(b"x")
     sid = c.post("/api/scans", json={"folder": str(tmp / "shoot"), "ratio": {"keep": 20}}, headers=h).json()["id"]
     before = c.get(f"/api/scans/{sid}", headers=OK).json()["scan"]["ratio"]
     for bad in ({"size_full": 0}, {"d_burst": -1}, {"eye3": 2}):
@@ -286,6 +289,7 @@ def test_ratio_change_keeps_the_other_settings(env):
     c, api, tmp = env
     h = {**OK, "X-BirdCM-Token": "tok"}
     (tmp / "shoot").mkdir()
+    (tmp / "shoot" / "a.jpg").write_bytes(b"x")
     sid = c.post("/api/scans", json={"folder": str(tmp / "shoot"), "ratio": {"keep": 20, "w_eye": 0.3}}, headers=h).json()["id"]
     assert c.put(f"/api/scans/{sid}/ratio", json={"preset": "stricter", "keep": 10}, headers=h).status_code == 200
     r = c.get(f"/api/scans/{sid}", headers=OK).json()["scan"]["ratio"]
@@ -411,7 +415,7 @@ def test_requests_before_the_models_are_ready_are_queued_and_complete(tmp_path, 
         return Eng()
     files_here = [False]
     from birdcm import app as app_mod
-    monkeypatch.setattr(app_mod.models, "status", lambda: {"ready": files_here[0], "missing": []})
+    monkeypatch.setattr(app_mod.models, "status", lambda: {"ready": files_here[0], "missing": [], "files": []})
 
     store = Store(tmp_path / "data" / "t.db")
     guarded, api = create_app(PORT, token="tok", store=store, engine_factory=factory)
@@ -429,13 +433,14 @@ def test_requests_before_the_models_are_ready_are_queued_and_complete(tmp_path, 
             time.sleep(0.02)
 
     with TestClient(guarded, base_url=f"http://127.0.0.1:{PORT}") as c:      # runs the lifespan: the scheduler starts
-        until(lambda: c.get("/api/models", headers=OK).json()["engine"] == "error", "load error reported")
+        # files not here: not an error but "missing" (no download runs), the load error still says which
+        until(lambda: c.get("/api/models", headers=OK).json()["engine"] == "missing", "missing reported")
         assert "缺模型文件" in c.get("/api/models", headers=OK).json()["load_error"]
         sid = c.post("/api/scans", json={"folder": str(tmp_path / "shoot")}, headers=h).json()["id"]
         time.sleep(0.3)
         assert store.state(sid) == "queued" and len(calls) == 1             # waits for a retry, is not failed
         assert c.post("/api/models/retry", headers=h).json()["engine"] == "loading"    # 重试: still missing
-        until(lambda: len(calls) == 2 and c.get("/api/models", headers=OK).json()["engine"] == "error", "failed again")
+        until(lambda: len(calls) == 2 and c.get("/api/models", headers=OK).json()["engine"] == "missing", "failed again")
         files_here[0] = True                                                 # downloaded meanwhile: loads, no click
         assert c.get("/api/models", headers=OK).json()["engine"] == "loading"
         until(lambda: len(calls) == 3, "loading again")
@@ -513,3 +518,85 @@ def test_full_size_raw_jpeg_turned_like_the_preview():
         assert out.size == size and out.getpixel(red)[0] > 200, o
         assert out.transpose(Image.Transpose.ROTATE_90 if o == 6 else Image.Transpose.ROTATE_270 if o == 8
                              else Image.Transpose.ROTATE_180).getpixel((10, 10))[0] > 200   # same as load_upright's turn
+
+
+def test_models_missing_then_downloading_with_progress(env, monkeypatch, tmp_path):
+    """First run: the files are not here, so the engine failed to load. That is "missing" (nothing downloads) or
+    "downloading" (a models-fetch holds its lock), with bytes of the total from the kept .part files; never "error"."""
+    import fcntl
+    from birdcm import admin, models
+    c, api, tmp = env
+    m = tmp / "m.toml"
+    m.write_text('[[file]]\nname = "big.bin"\nrole = "detector"\nurl = "https://example.invalid/big.bin"\n'
+                 f'sha256 = "{"0" * 64}"\nbytes = 1000\n')
+    monkeypatch.setattr(models, "MANIFEST", m)
+    sched = api.state.scheduler
+    sched.state, sched.load_error = "error", "FileNotFoundError: 缺模型文件：big.bin"
+    r = c.get("/api/models", headers=OK).json()
+    assert r["engine"] == "missing" and r["download"] == {"active": False, "file": None, "done": 0, "total": 1000}
+    d = tmp / "cache" / "models"
+    d.mkdir(parents=True)
+    (d / "big.bin.part").write_bytes(b"x" * 250)
+    fd = os.open(admin.fetch_lock_path(), os.O_RDWR | os.O_CREAT)
+    fcntl.flock(fd, fcntl.LOCK_EX)
+    os.write(fd, b"big.bin")
+    try:
+        r = c.get("/api/models", headers=OK).json()
+        assert r["engine"] == "downloading" and r["download"] == {"active": True, "file": "big.bin", "done": 250, "total": 1000}
+        monkeypatch.setattr(models, "status", lambda: {"ready": False, "missing": ["big.bin"], "files": [
+            {"name": "done.bin", "path": str(d / "done.bin"), "released": True, "optional": False},
+            {"name": "big.bin", "path": None, "released": True, "optional": False}]})
+        monkeypatch.setattr(models, "manifest", lambda: {"file": [{"name": "done.bin", "bytes": 500}, {"name": "big.bin", "bytes": 1000}]})
+        r = c.get("/api/models", headers=OK).json()                        # a finished file stays in the total: no going back
+        assert r["download"]["done"] == 750 and r["download"]["total"] == 1500
+    finally:
+        os.close(fd)
+    sched.load_error = "RuntimeError: something else"                     # a real failure stays an error
+    assert c.get("/api/models", headers=OK).json()["engine"] == "error"
+
+
+def test_folder_macos_refuses_is_a_clear_message(env):
+    """iterdir's PermissionError (macOS privacy, or plain permissions) is a 400 naming where to allow access, in the
+    page's language; the same for the other endpoints that take a folder (copy, collect)."""
+    c, _, tmp = env
+    locked = tmp / "locked"
+    locked.mkdir()
+    (locked / "a.jpg").write_bytes(b"x")
+    locked.chmod(0)
+    h = {**OK, "x-birdcm-token": "tok"}
+    try:
+        r = c.post("/api/scans", json={"folder": str(locked)}, headers={**h, "accept-language": "en"})
+        assert r.status_code == 400 and "Privacy & Security" in r.json()["detail"] and str(locked) in r.json()["detail"]
+        r = c.post("/api/scans", json={"folder": str(locked)}, headers=h)
+        assert r.status_code == 400 and "隐私与安全性" in r.json()["detail"]
+        r = c.post("/api/scans", json={"folder": str(locked), "recursive": True}, headers=h)     # rglob alone would say "no photos"
+        assert r.status_code == 400 and "隐私与安全性" in r.json()["detail"]
+        (tmp / "ok").mkdir()
+        (tmp / "ok" / "b.jpg").write_bytes(b"x")
+        sid = c.post("/api/scans", json={"folder": str(tmp / "ok")}, headers=h).json()["id"]
+        r = c.post(f"/api/scans/{sid}/copy", json={"dest": str(locked / "sub"), "dry": True}, headers=h)
+        assert r.status_code == 400
+    finally:
+        locked.chmod(0o755)
+    r = c.post("/api/scans", json={"folder": str(tmp / "nope")}, headers=h)
+    assert r.status_code == 400 and "隐私" not in r.json()["detail"]      # not there: not an access problem
+
+
+def test_no_supported_photos_no_scan_and_skipped_types_reported(env):
+    c, _, tmp = env
+    h = {**OK, "x-birdcm-token": "tok", "accept-language": "en"}
+    d = tmp / "canon"
+    d.mkdir()
+    for n in ("a.CR3", "b.cr3", "c.mov", "a.xmp", ".hidden.cr3", "README"):
+        (d / n).write_bytes(b"x")
+    r = c.post("/api/scans", json={"folder": str(d)}, headers=h)
+    assert r.status_code == 400 and "no photos" in r.json()["detail"] and "2 CR3" in r.json()["detail"] and "1 without extension" in r.json()["detail"]
+    assert "XMP" not in r.json()["detail"] and c.get("/api/scans", headers=OK).json() == []      # nothing created
+    (d / "d.jpg").write_bytes(b"x")
+    r = c.post("/api/scans", json={"folder": str(d)}, headers=h).json()
+    assert r["photos"] == 1 and r["skipped"] == {".cr3": 2, ".mov": 1, "(none)": 1} and "2 CR3, 1 MOV" in r["skipped_note"]
+    d2 = tmp / "clean"
+    d2.mkdir()
+    (d2 / "x.jpg").write_bytes(b"x")
+    r = c.post("/api/scans", json={"folder": str(d2)}, headers=h).json()
+    assert r["skipped"] == {} and r["skipped_note"] is None

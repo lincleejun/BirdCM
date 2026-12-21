@@ -7,7 +7,7 @@ import { del, get, post } from "./api";
 import { getLang, t } from "./i18n";
 
 interface Card {
-  state: "ok" | "stale" | "none" | "unmapped" | "off" | "unavailable" | "busy" | "missing"; why?: string; problem?: string;
+  state: "ok" | "stale" | "none" | "unmapped" | "off" | "undisclosed" | "unavailable" | "busy" | "missing"; why?: string; problem?: string;
   cached_at?: string; due?: boolean; lang?: string; title?: string; text?: string; source_url?: string; history_url?: string;
   revision?: string; licence?: string; licence_url?: string; credit?: string; changes?: string; author?: string | null; nc?: boolean;
   attribution?: string; width?: number; height?: number;
@@ -21,7 +21,8 @@ const ext = { target: "_blank", rel: "noopener noreferrer" } as const;
 function problem(c: Card, retry: () => void, what: string) {
   const text = c.state === "unmapped" ? c.why ?? t("ref.unmapped")
     : c.state === "none" ? c.why ?? t("ref.none", { what })
-    : c.state === "off" ? t("ref.off") : c.state === "missing" ? t("ref.fetching")
+    : c.state === "off" ? t("ref.off") : c.state === "undisclosed" ? t("first.ref_undisclosed")
+    : c.state === "missing" ? t("ref.fetching")
     : c.state === "busy" || c.problem === "busy" ? t("ref.busy") : t("ref.unavailable");
   const again = c.state === "unavailable" || c.state === "busy" || c.problem || c.state === "none";
   return <p className="hint" role="status">{text}{c.cached_at && c.state !== "none" ? t("ref.showing_cache", { d: c.cached_at }) : ""}
@@ -45,7 +46,7 @@ export default function SpeciesReference({ sci, own }: { sci: string; own: numbe
       if (dead) return;
       setS(st); setR(x);
       const due = (["summary", "image"] as Kind[]).filter((k) => x[k].due && x[k].state !== "unmapped");
-      if (st.enabled && due.length) refresh(due, false, () => dead);
+      if (st.enabled && st.disclosed && due.length) refresh(due, false, () => dead);   // nothing asked before the disclosure
     }).catch(() => {});
     return () => { dead = true; };
   }, [sci]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -53,15 +54,16 @@ export default function SpeciesReference({ sci, own }: { sci: string; own: numbe
   const setting = async (v: Partial<Settings>) => {
     const st = await post<Settings>("/api/online/settings", v);
     setS(st);
-    if (v.enabled) refresh(["summary", "image"]);
+    if (st.enabled && st.disclosed && (v.enabled || v.disclosed)) refresh(["summary", "image"]);
   };
   const clearCache = async () => {
     await del("/api/online/cache");
     setR(await get<Reference>(`/api/species/reference?sci=${encodeURIComponent(sci)}`));
-    if (s?.enabled) refresh(["summary", "image"]);
+    if (s?.enabled && s.disclosed) refresh(["summary", "image"]);
   };
 
-  const off = (c?: Card): Card | undefined => c && c.state === "missing" && s && !s.enabled ? { ...c, state: "off" } : c;
+  const off = (c?: Card): Card | undefined => c && c.state === "missing" && s && (!s.enabled || !s.disclosed)
+    ? { ...c, state: s.enabled ? "undisclosed" : "off" } : c;
   const img = off(r?.image), sum = off(r?.summary);
   const shown = (c?: Card) => c && (c.state === "ok" || c.state === "stale") && (c.text || c.licence);
   return (

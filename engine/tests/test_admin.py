@@ -230,8 +230,8 @@ time.sleep(60)
     assert admin.running() is None
 
 
-def test_fetch_cancel_leaves_no_part_file(home, tmp_path):
-    """SIGTERM during a download (the menu's 取消下载): exit 130, the .part file removed."""
+def test_fetch_cancel_keeps_the_part_file(home, tmp_path):
+    """SIGTERM during a download (the menu's 取消下载): exit 130, the .part file kept for the next fetch to resume."""
     import http.server
     import threading
 
@@ -262,10 +262,91 @@ def test_fetch_cancel_leaves_no_part_file(home, tmp_path):
         assert part.exists()
         p.terminate()
         assert p.wait(10) == 130
-        assert not part.exists()
+        assert part.exists() and part.stat().st_size > 0
+        assert admin.fetching() is None                         # the lock went with the process
     finally:
         p.kill()
         srv.shutdown()
+
+
+class Cut:
+    """A response that dies after n bytes (a dropped connection)."""
+    def __init__(self, data, n, status=200, headers=None):
+        self.data, self.n, self.status, self.headers, self.pos = data, n, status, headers or {}, 0
+
+    def read(self, k):
+        if self.pos >= self.n and self.n < len(self.data):
+            raise TimeoutError("timed out")
+        chunk = self.data[self.pos:min(self.pos + k, self.n)]
+        self.pos += len(chunk)
+        return chunk
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *a):
+        pass
+
+
+class RangeOpener:
+    """Serves one blob; honours Range unless ranges=False; the first answer is cut after `cut` bytes."""
+    def __init__(self, data, cut=None, ranges=True):
+        self.data, self.cut, self.ranges, self.asked = data, cut, ranges, []
+
+    def __call__(self, req, timeout=None):
+        rng = req.get_header("Range")
+        self.asked.append(rng)
+        n = len(self.data) if self.cut is None or len(self.asked) > 1 else self.cut
+        if rng and self.ranges:
+            start = int(rng.split("=")[1].rstrip("-"))
+            return Cut(self.data[start:], n, 206, {"Content-Range": f"bytes {start}-{len(self.data) - 1}/{len(self.data)}"})
+        return Cut(self.data, n)
+
+
+@pytest.mark.parametrize("ranges", [True, False])
+def test_fetch_resumes_a_kept_part(home, monkeypatch, ranges):
+    """A download cut off keeps its .part; the next fetch asks for the rest (Range) or, when the server ignores Range,
+    takes the whole file again. Either way the sha256 of the whole file gates the rename."""
+    data = os.urandom(3 << 20)
+    fake_manifest(home, monkeypatch, {"b.bin": data})
+    opener = RangeOpener(data, cut=(1 << 20) + 5, ranges=ranges)
+    lines = []
+    assert admin.models_fetch(lines.append, opener=opener) == 1
+    part = home / "cache" / "models" / "b.bin.part"
+    assert part.stat().st_size == (1 << 20) + 5 and not (home / "cache" / "models" / "b.bin").exists()
+    lines = []
+    assert admin.models_fetch(lines.append, opener=opener) == 0
+    assert opener.asked == [None, f"bytes={(1 << 20) + 5}-"]
+    assert (home / "cache" / "models" / "b.bin").read_bytes() == data and not part.exists()
+    assert lines[0] == {"file": "b.bin", "done": (1 << 20) + 5, "total": len(data)}     # progress starts where it was
+
+
+def test_fetch_drops_a_corrupt_part(home, monkeypatch):
+    """A kept .part that does not hash right is deleted (no endless resume of bad bytes); the next fetch starts at 0."""
+    data = os.urandom(1 << 20)
+    fake_manifest(home, monkeypatch, {"b.bin": data})
+    part = put(home / "cache" / "models" / "b.bin.part", 1000)       # wrong bytes
+    opener = RangeOpener(data)
+    assert admin.models_fetch(lambda o: None, opener=opener) == 1 and not part.exists()
+    assert admin.models_fetch(lambda o: None, opener=opener) == 0
+    assert opener.asked == ["bytes=1000-", None]
+    assert (home / "cache" / "models" / "b.bin").read_bytes() == data
+
+
+def test_one_fetch_at_a_time(home, monkeypatch):
+    import fcntl
+    fake_manifest(home, monkeypatch, {"b.bin": b"b"})
+    (home / "cache" / "models").mkdir(parents=True, exist_ok=True)
+    fd = os.open(admin.fetch_lock_path(), os.O_RDWR | os.O_CREAT)
+    fcntl.flock(fd, fcntl.LOCK_EX)
+    os.write(fd, b"b.bin")
+    try:
+        assert admin.fetching() == "b.bin"
+        lines = []
+        assert admin.models_fetch(lines.append, opener=RangeOpener(b"b")) == 1 and "error" in lines[-1]
+    finally:
+        os.close(fd)
+    assert admin.fetching() is None
 
 
 def test_port_busy_is_reported(home):

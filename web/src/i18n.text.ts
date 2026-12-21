@@ -6,10 +6,12 @@ export function plural(n: unknown, one: string, many = one + "s") { return `${n}
 
 import { RESULTS } from "./i18n.text.results";
 import { LIBRARY } from "./i18n.text.library";
+import { FIRSTRUN } from "./i18n.text.firstrun";
 
 export const M = {
   ...RESULTS,
   ...LIBRARY,
+  ...FIRSTRUN,
   "lang.switch": ["English", "中文"],
   "lang.switch_title": ["Show the page in English", "Show the page in Chinese"],
   // ---- look.ts: shared names and the engine's rarity / IUCN words ----

@@ -27,8 +27,12 @@ function Setup({ onOpen, catalogue }: { onOpen: (id: number) => void; catalogue:
   useEffect(() => { developAvailable().then(setCanDevelop); }, []);
 
   useEffect(() => {
-    get<ModelStatus>("/api/models").then(setModels).catch(() => {});
-    const poll = () => get<Scan[]>("/api/scans").then(setScans).catch(() => {});
+    let ready = false;
+    const poll = () => {
+      get<Scan[]>("/api/scans").then(setScans).catch(() => {});
+      // until the model files are here (first run: downloading), their progress; the page carries on by itself
+      if (!ready) get<ModelStatus>("/api/models").then((m) => { ready = m.ready; setModels(m); }).catch(() => {});
+    };
     poll();
     const t = window.setInterval(poll, 2000);           // scans in progress show live progress here
     return () => clearInterval(t);
@@ -45,7 +49,8 @@ function Setup({ onOpen, catalogue }: { onOpen: (id: number) => void; catalogue:
   const go = async () => {
     setBusy(true); setErr("");
     try {
-      const r = await post<{ id: number }>("/api/scans", { folder: folder.trim(), recursive: sub, region: place, ratio });
+      const r = await post<{ id: number; skipped_note: string | null }>("/api/scans", { folder: folder.trim(), recursive: sub, region: place, ratio });
+      if (r.skipped_note) sessionStorage.setItem(`skipped:${r.id}`, r.skipped_note);   // shown on the results page
       // the script waits for the scan, then develops; if it can't start, the results page has the button to retry
       if (canDevelop && autoDevelop) await startDevelop(r.id).catch(() => {});
       onOpen(r.id);
@@ -59,9 +64,7 @@ function Setup({ onOpen, catalogue }: { onOpen: (id: number) => void; catalogue:
         <p className="kicker">{t("nav.batch")}</p>
         <h2 id="h-start">{t("setup.title")}</h2>
         <p className="intro">{t("setup.intro")}</p>
-        {models && !models.ready && (
-          <div className="missing" role="alert">{t("setup.models_missing", { names: models.missing.join(t("setup.list_sep")) })}<br />{models.fetch_hint ?? t("setup.run_in_terminal", { cmd: models.fetch })}{t("setup.refresh_after")}</div>
-        )}
+        {models && !models.ready && <ModelsComing m={models} />}
         {models && models.ready && (models.optional_missing?.length ?? 0) > 0 && (
           <div className="missing soft" role="status">
             {models.optional_missing!.filter((o) => !o.released).length > 0 && <>{t("setup.unreleased", { n: models.optional_missing!.filter((o) => !o.released).length })}<br /></>}
@@ -133,6 +136,26 @@ function Setup({ onOpen, catalogue }: { onOpen: (id: number) => void; catalogue:
   );
 }
 
+const mb = (n: number) => Math.round(n / 1e6);
+
+/** First run: the model files are not here yet. Not an error: what downloads and how far, or how to start it. */
+function ModelsComing({ m }: { m: ModelStatus }) {
+  const d = m.download;
+  if (d?.active) return (
+    <div className="missing soft" role="status">
+      {t("first.downloading", { done: mb(d.done), total: mb(d.total), pct: d.total ? Math.floor(100 * d.done / d.total) : 0,
+        file: d.file ? t("first.downloading_file", { f: d.file }) : "" })}
+      <progress value={d.done} max={d.total || 1} style={{ width: "100%" }} />
+    </div>
+  );
+  return (
+    <div className="missing soft" role="status">
+      {t("first.not_downloaded", { names: m.missing.join(t("setup.list_sep")), total: mb(d?.total ?? 0) })}
+      {m.fetch_hint ?? t("setup.run_in_terminal", { cmd: m.fetch })}{t("first.not_downloaded_after")}
+    </div>
+  );
+}
+
 /** The app icon's kingfisher (ios/design/icon/K1.svg) in its own deep-teal tile: the brand, not a UI colour. */
 function BrandMark({ size = 30 }: { size?: number }) {
   return (
@@ -164,6 +187,8 @@ function EngineBadge() {
   }, [ready]);
   if (!s || (ready && !readyShown)) return null;
   if (ready) return <span className="engine ok" role="status" title={t("engine.ready_title")}>{t("engine.ready")}</span>;
+  if (s.engine === "missing" || s.engine === "downloading") return <span className="engine busy" role="status" title={t("first.badge_title")}>
+    {t(s.engine === "downloading" ? "first.badge_downloading" : "first.badge_missing")}</span>;
   if (s.engine === "loading" || asked) return <span className="engine busy" role="status" title={t("engine.loading_title")}>{t("engine.loading")}</span>;
   return (
     <span className="engine bad" role="alert" title={s.load_error ?? ""}>{t("engine.error")}

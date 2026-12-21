@@ -54,7 +54,8 @@ export async function upload<T>(url: string, form: FormData): Promise<T> {
   return r.json();
 }
 
-export interface EngineState { engine: "loading" | "ready" | "error"; load_error: string | null; optional_missing?: ModelStatus["optional_missing"] }
+// missing / downloading: the model files are not here yet (first run): not an error, the page waits for them
+export interface EngineState { engine: "loading" | "ready" | "error" | "missing" | "downloading"; load_error: string | null; optional_missing?: ModelStatus["optional_missing"] }
 
 /** The models load in the background after every start: polled every second until ready, then now and then (a restart
  *  of the engine shows up again as loading). */
