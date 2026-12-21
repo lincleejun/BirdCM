@@ -500,7 +500,7 @@ def create_app(port: int = 8765, token: str | None = None, store: Store | None =
         except OSError as e:                           # a disk unplugged, an I/O error: a message, not a 500
             raise HTTPException(400, t("app.folder_unreadable", p=body.folder, e=e.strerror or e)) from None
         if not files:                                  # no scan with nothing in it (it would stay in 最近扫描)
-            raise HTTPException(400, t("app.no_photos", p=folder, types=", ".join(sorted(x.lstrip(".").upper() for x in decode.SCAN_EXT)))
+            raise HTTPException(400, t("app.no_photos", p=folder, types=t("app.list_sep").join(sorted(x.lstrip(".").upper() for x in decode.SCAN_EXT)))
                                 + (t("app.no_photos_skipped", list=type_list(skipped)) if skipped else ""))
         sid = store.create_scan(str(folder), body.recursive, body.region, body.ratio, fingerprint(body.region), files, variants)
         threading.Thread(target=verify_variants, args=(store, sid, variants), daemon=True).start()
