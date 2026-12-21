@@ -88,6 +88,8 @@ export const RESULTS = {
   "results.tile_label": ["{name}，{stars}，{file}", "{name}, {stars}, {file}"],
   "results.computed_as": ["算出来是 {stars}", "Computed: {stars}"],
   "results.by_owner": ["主人改正", "Corrected by you"],
+  "results.by_neighbours": ["按前后几张修正", "Fixed by nearby frames"],
+  "results.neighbour_support": [" 前后 {seconds} 秒内同属已确认的 {support} 张都是它；", " all {support} confirmed frames of this genus within {seconds} s are this species;"],
   "results.by_burst": ["按连拍组修正", "Fixed by burst"],
   "results.only_group": ["只看这一组", "Show only this burst"],
   "results.flying": ["在飞", "In flight"],

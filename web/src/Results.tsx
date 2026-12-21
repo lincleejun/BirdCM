@@ -779,7 +779,8 @@ const Inspector = forwardRef<HTMLElement, { p: PhotoRow; st: RowState; marks: Ma
                     {r!.species_own.label && <> <i>{r!.species_own.label.sci}</i></>}</p>
                 )}
                 {!sp.manual && r!.species_own && (
-                  <p className="fixed-note"><span className="tbd">{t("results.by_burst")}</span>{t("results.burst_support", { frames: sp.consensus?.frames ?? "", support: sp.consensus?.support ?? "" })}
+                  <p className="fixed-note">{sp.neighbours ? <><span className="tbd">{t("results.by_neighbours")}</span>{t("results.neighbour_support", { seconds: sp.neighbours.seconds, support: sp.neighbours.support })}</>
+                    : <><span className="tbd">{t("results.by_burst")}</span>{t("results.burst_support", { frames: sp.consensus?.frames ?? "", support: sp.consensus?.support ?? "" })}</>}
                     {t("results.own_best")}{named({ ...r!.species_own, label: r!.species_own.top5[0], level: "species" }).title} <i>{r!.species_own.top5[0]?.sci}</i>{t("results.own_best_after", { p: pct(r!.species_own.top5[0]?.p ?? 0) })}</p>
                 )}
                 <p className="conf-line">{r!.species_own ? (sp.label?.p != null ? t("results.own_gives", { p: pct(sp.label.p) }) : t("results.own_not_top5"))
