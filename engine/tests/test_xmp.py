@@ -187,3 +187,8 @@ def test_reexport_keeps_a_keyword_the_person_had(tmp_path, monkeypatch):
     for _ in range(2):
         c.post(f"/api/scans/{sid}/xmp/undo", headers=H)
     assert (folder / "C.XMP").read_bytes() == (FIX / "elem-form.xmp").read_bytes()
+
+
+def test_genus_keyword_is_language_neutral():
+    p = {"result": {"species": {"level": "genus", "label": {"sci": "Pycnonotus sp.", "en": None, "zh": "鹎属", "p": 0.5}}}}
+    assert xmp.keywords(p) == ["Pycnonotus sp.", "Pycnonotus"]

@@ -36,7 +36,7 @@ def sha(b: bytes) -> str:
 
 def keywords(p: dict) -> list[str]:
     """The species as the result page names it (the person's correction first): Chinese, English, Latin; a genus as
-    "<Genus> 属" and the Latin genus; nothing when uncertain."""
+    "<Genus> sp." and the Latin genus; nothing when uncertain."""
     from birdcm.ebird import _effective
     sp = _effective(p)
     if not sp:
@@ -44,7 +44,7 @@ def keywords(p: dict) -> list[str]:
     lab = sp["label"]
     if sp["level"] == "genus":
         g = lab["sci"].removesuffix(" sp.")
-        return [f"{g} 属", g]
+        return [f"{g} sp.", g]                       # the usual "genus, species unknown" form, the same in every language
     return list(dict.fromkeys(x for x in (lab.get("zh"), lab.get("en"), lab["sci"]) if x))
 
 
