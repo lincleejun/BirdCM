@@ -22,6 +22,8 @@
 # 1. 改版本号（例：0.0.2），并更新锁文件里的那一行
 sed -i '' 's/^version = ".*"/version = "0.0.2"/' engine/pyproject.toml
 (cd engine && uv lock)                 # uv.lock 里只会改 birdcm 的 version 一行
+# 写这一版的「新功能」说明（中英文，按用户得到什么分组，不是提交列表）：.github/release-notes/0.0.2.md
+git add .github/release-notes/0.0.2.md
 git commit -am "Release 0.0.2"
 git push origin impl:main              # 先让代码进 main（本仓库的本地 impl 推成 main）
 
@@ -53,7 +55,8 @@ gh release upload release/v$V $OUT/GuanYu-$V-iOS-unsigned.ipa $OUT/GuanYu-$V-iOS
 
 1. **gate**（`macos-15`，Apple Silicon）：核对 tag 和版本号；`uv run --locked pytest`（engine 测试；需要模型文件、
    或需要作者本机照片 / 稀有度表的测试在 CI 上会自动跳过）；`npm ci && npm run build`（web）。
-2. **build**（`macos-15`）：运行 `macos/build.sh`（ad-hoc 签名，不做公证）；`hdiutil verify` 检查 dmg；算 sha256；
+2. **build**（`macos-15`）：运行 `macos/build.sh`（有签名 secret 时用 Developer ID 签名并公证、装订，见下文「签名和公证」；
+   没有就是 ad-hoc 签名，不做公证）；`hdiutil verify` 检查 dmg；算 sha256；
    把 dmg 和 `.sha256` 作为 workflow artifact（名为 `dmg`，保留 14 天）交给下一步。
    runner 说明见 GitHub 文档 <https://docs.github.com/en/actions/reference/runners/github-hosted-runners>
   （公开仓库免费；`macos-15` / `macos-26` / `macos-latest` 是 M1、3 核、7 GB 内存）。
@@ -61,9 +64,36 @@ gh release upload release/v$V $OUT/GuanYu-$V-iOS-unsigned.ipa $OUT/GuanYu-$V-iOS
    上传 `GuanYu-<版本>-arm64.dmg`、`GuanYu-<版本>-arm64.dmg.sha256`、`观羽-<版本>-arm64.dmg` → 检查 GitHub 实际
    保存的文件名 → 发布草稿。
 
-发布说明 = 固定的中英文须知（只支持 Apple Silicon + macOS 15+；未公证，第一次怎么打开；模型首次使用时下载；
+发布说明 = `.github/release-notes/<版本>.md`（手写的「这一版带来什么」，中英文；有就放在最前面）+ 固定的中英文须知（只支持 Apple Silicon + macOS 15+；未公证，第一次怎么打开；模型首次使用时下载；
 iOS 未签名 ipa 怎么装、包内带 IUCN；许可）+ 自上一个 `release/v*` tag 以来的提交（不含 merge 提交；正式版从上一个正式版算起，
-跳过中间的 beta/rc；第一个版本列出全部提交）。本地预览：`.github/release-notes.sh 0.0.1`。
+跳过中间的 beta/rc；第一个版本列出全部提交；有手写说明时折叠在「全部提交」里）。公证过的版本（`NOTARIZED=true`，
+流水线自动传）不再写「未公证、怎么放行」。本地预览：`.github/release-notes.sh 0.1.0`。
+
+### 签名和公证
+
+默认关闭：没有下面的 secret 时，流水线和现在完全一样（ad-hoc 签名，不公证）。只要设置了 `MACOS_CERTIFICATE_P12`，
+build 就会导入证书、用 Developer ID 签名（`SIGN_ID`，即 `macos/README.md` 的方法），再用 `notarytool` 公证 dmg、
+`stapler` 装订、`spctl` 检查；公证没通过（或缺少 Apple ID 三个 secret）就让 build 失败，不会发一个签了名却没公证的包。
+发布说明随之去掉「未公证」那两条。**这条路径还没有真正跑过**（没有证书），第一次请先在 main 上预演。
+
+要准备的（需要付费的 Apple Developer Program，个人 99 美元/年）：
+
+1. 在 developer.apple.com → Certificates 建一张 **Developer ID Application** 证书（或 Xcode → Settings → Accounts →
+   Manage Certificates → +），在“钥匙串访问”里把证书连同私钥导出成 `.p12`，设一个密码。
+2. appleid.apple.com → 登录与安全 → **App 专用密码**，生成一个给 notarytool 用。
+3. 仓库 Settings → Secrets and variables → Actions → New repository secret，加 5 个：
+
+| secret | 内容 |
+|---|---|
+| `MACOS_CERTIFICATE_P12` | `base64 -i DeveloperID.p12 \| pbcopy` 的结果 |
+| `MACOS_CERTIFICATE_PASSWORD` | 导出 `.p12` 时设的密码 |
+| `APPLE_ID` | 开发者账号的 Apple ID（邮箱） |
+| `APPLE_TEAM_ID` | 10 位 Team ID（developer.apple.com → Membership） |
+| `APPLE_APP_PASSWORD` | 第 2 步的 App 专用密码 |
+
+4. Actions → release → Run workflow（main，`dry_run` 勾选）预演：build 日志里应有 `signing as Developer ID Application: …`、
+   `"status": "Accepted"`、`The staple and validate action worked!`、`spctl` 的 `accepted … source=Notarized Developer ID`。
+   下载 Artifacts 里的 dmg，在另一台 Mac 上直接双击打开，不应出现安全警告。公证被拒时日志里有 `notarytool log` 的逐文件原因。
 
 ### 中文文件名
 
@@ -119,9 +149,8 @@ workflow 文件进了 main 之后，GitHub → Actions → **release** → **Run
 
 ## 不发布什么，为什么
 
-- **不做公证、没有 Developer ID 签名**：需要付费的 Apple Developer Program。dmg 只有 ad-hoc 签名，别的 Mac 第一次打开
-  会被 Gatekeeper 拦下，发布说明里写了怎么放行。以后有了 Developer ID，可按 `macos/README.md` 的方法签名和公证，
-  再把证书和公证凭据作为 secret 加到流水线里。
+- **暂不公证、没有 Developer ID 签名**：需要付费的 Apple Developer Program，主人还没有。dmg 只有 ad-hoc 签名，别的 Mac
+  第一次打开会被 Gatekeeper 拦下，发布说明里写了怎么放行。流水线已经准备好，加上 secret 就会签名并公证，见上文「签名和公证」。
 - **没有 Intel 版**：`build.sh` 只构建 arm64（PyTorch 和打包的 Python 都是 arm64）。
 - **不打包模型**：模型约 0.8 GB，各有许可，首次使用时从 bioclip-bird / bioclip-bird-heads 的 Releases（和 BirdNET
   地理模型的发布页）下载并校验 sha256；还没发布的几个文件（见 `models.toml` 里 `released = false`）用户暂时拿不到。
