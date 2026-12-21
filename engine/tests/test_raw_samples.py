@@ -6,8 +6,16 @@ beside the checkout). Without them those tests skip.
 
 How the expected focus points were checked (2026-12-20): for each sample the point was drawn on the upright embedded
 JPEG next to the wrong alternatives (y flipped, x flipped, the other 90-degree rotation) and the local edge variance
-compared. Strongest cases: Canon R10 portrait 255x the image median at our point vs <= 3x at every alternative (it
-lands on the in-focus ear); Nikon Z 6 96x vs 3.7x y-flipped; Fujifilm X-H2 portrait 29x vs 2.9x (in-focus flower)."""
+compared, and the pictures looked at. Ratio = edge variance there / the image's median tile.
+- Canon CR3: R10 portrait 255 vs <= 3.1 at every alternative (the in-focus ear): sign of x and y and the rotation.
+  R5 landscape 6.2 vs 2.0 y-flipped (x-flipped 17.8: a textured potato, not discriminating).
+- Canon CR2: 77D landscape 9.5 vs 0.4 / 1.6 (in-focus flowers): same sign as CR3. The only CR2 portraits found
+  (350D) use the centre point, so CR2 rotation rests on the shared mapping and the CR3 portrait.
+- Nikon: Z 6 landscape 96 vs 3.7 y-flipped (y only; the point is centred in x). Z 30 portrait: 1.2 vs 0.7-1.2,
+  NOT discriminated numerically; by eye the point sits on the eye-like logo the camera's animal detection picked.
+- Fujifilm: X-H2 portrait 29 vs 2.9 (in-focus flower), X100VI portrait 3.3 vs <= 1.8; landscapes (X-Pro3, X-S20) are
+  deep-focus scenes that do not discriminate. The FocusPixel frame (embedded JPEG size) also matches the centre
+  default of many bodies (2208 1472 on 4416 x 2944, 960 640 on 1920 x 1280)."""
 import os
 from pathlib import Path
 
@@ -19,20 +27,22 @@ ROOT = Path(os.environ.get("BIRDCM_RAW_SAMPLES") or Path(__file__).resolve().par
 
 
 def test_af_point_per_brand():
-    canon = {"Make": "Canon", "FocusMode": "One-shot AF", "AFImageWidth": 6000, "AFImageHeight": 4000,
+    canon = {"SourceFile": "/p/a.CR3", "Make": "Canon", "FocusMode": "One-shot AF", "AFImageWidth": 6000, "AFImageHeight": 4000,
              "AFAreaXPositions": "749 0 0", "AFAreaYPositions": "640 0 0", "AFPointsInFocus": 0}
     assert decode.af_point(canon) == (6000, 4000, 3749, 1360)                  # centre-relative, y up
     assert decode.af_point({**canon, "AFPointsInFocus": "0,1"}) == (6000, 4000, 3374.5, 1680)     # mean of points
     assert decode.af_point({**canon, "AFPointsInFocus": "(none)"}) is None
     assert decode.af_point({**canon, "FocusMode": "Manual Focus (3)"}) is None
-    nikon = {"Make": "NIKON CORPORATION", "AFImageWidth": 6048, "AFImageHeight": 4024, "AFAreaXPosition": 3024, "AFAreaYPosition": 1160}
+    nikon = {"SourceFile": "/p/a.NEF", "Make": "NIKON CORPORATION", "AFImageWidth": 6048, "AFImageHeight": 4024, "AFAreaXPosition": 3024, "AFAreaYPosition": 1160}
     assert decode.af_point(nikon) == (6048, 4024, 3024, 1160)
     assert decode.af_point({**nikon, "AFAreaXPosition": 0, "AFAreaYPosition": 0}) is None     # Z 8 with no point
-    assert decode.af_point({"Make": "NIKON CORPORATION", "PrimaryAFPoint": "Center"}) is None  # DSLR viewfinder AF
-    fuji = {"Make": "FUJIFILM", "FocusMode": "Auto", "FocusPixel": "1592 1472", "ImageWidth": 4416, "ImageHeight": 2944}
+    assert decode.af_point({"SourceFile": "/p/a.NEF", "Make": "NIKON CORPORATION", "PrimaryAFPoint": "Center"}) is None  # DSLR viewfinder AF
+    fuji = {"SourceFile": "/p/a.RAF", "Make": "FUJIFILM", "FocusMode": "Auto", "FocusPixel": "1592 1472", "ImageWidth": 4416, "ImageHeight": 2944}
     assert decode.af_point(fuji) == (4416, 2944, 1592, 1472)
     assert decode.af_point({**fuji, "FocusMode": "Manual"}) is None
-    assert decode.af_point({"Make": "Panasonic"}) is None
+    assert decode.af_point({"SourceFile": "/p/a.RW2", "Make": "Panasonic"}) is None
+    for jpeg in ("/p/a.JPG", "/p/a.dng"):                                      # camera JPEG / converted DNG: not read
+        assert decode.af_point({**canon, "SourceFile": jpeg}) is None and decode.af_point({**fuji, "SourceFile": jpeg}) is None
     # a brand's centre point is real; Sony's centre is exiftool's "no focus location"
     assert geometry.focus_point((6000, 4000, 3000, 2000), 1) == (0.5, 0.5)
     assert geometry.focus_point("6000 4000 3000 2000", 1) is None
@@ -48,6 +58,7 @@ FOCUS = {
     "canon/5div-landscape.CR2": (0.5, 0.5),
     "canon/7d-landscape.CR2": (0.5, 0.6137),
     "canon/350d-portrait.CR2": (0.5, 0.5),
+    "canon/77d-landscape.CR2": (0.3826, 0.3441),
     "canon/g15-bird.CR2": (0.5, 0.5),
     "nikon/z6-landscape.NEF": (0.5, 0.2883),
     "nikon/z9-landscape.NEF": (0.5941, 0.4471),

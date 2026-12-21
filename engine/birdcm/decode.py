@@ -344,16 +344,19 @@ def shutter_text(t: float | None) -> str | None:
     return f"1/{round(1 / t)}" if t < 0.5 else f"{t:g}"
 
 
+AF_EXT = {".cr3", ".cr2", ".nef", ".raf"}       # the RAWs af_point reads
+
+
 def af_point(r: dict) -> tuple[float, float, float, float] | None:
     """Canon, Nikon and Fujifilm AF fields -> (w, h, x, y) in the sensor frame (landscape, origin top left), or None:
-    manual focus, no point in focus, a field missing, another brand. Each mapping was checked on real landscape and
-    portrait samples (tests/test_raw_samples.py):
+    manual focus, no point in focus, a field missing, another brand, or not that brand's RAW (a camera JPEG or a
+    converted DNG: never checked). Checked on real samples (tests/test_raw_samples.py, which says how strongly):
     Canon: the AF points in focus (AFPointsInFocus) of AFAreaX/YPositions, centre-relative with y up, in an
       AFImageWidth x AFImageHeight frame; several points in focus -> their mean.
     Nikon: AFAreaX/YPosition in AFImageWidth x AFImageHeight (mirrorless, and DSLR live view); a DSLR's viewfinder
       AF names a point (PrimaryAFPoint) without coordinates -> None.
     Fujifilm: FocusPixel, in the frame of the embedded JPEG (ImageWidth x ImageHeight)."""
-    if str(r.get("FocusMode") or "").lower().startswith("manual"):
+    if Path(str(r.get("SourceFile") or "")).suffix.lower() not in AF_EXT or str(r.get("FocusMode") or "").lower().startswith("manual"):
         return None
     make = str(r.get("Make") or "").lower()
     try:
