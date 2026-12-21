@@ -12,7 +12,7 @@
 - 模型不进仓库：一张清单（地址 + sha256）可配置，安装或首次运行前下载。发布在 GitHub Release；
   上线前开发指向本地目录。
 - 代码 MIT。眼嘴 / 飞行小头权重和 BirdNET 地理数据仅限非商用，只下载、不入库，README 写明。
-- 标星逻辑自己写，不读不抄慧眼选鸟（AGPL）。不用 YOLO（AGPL）。
+- 标星逻辑自己写，不读不抄慧眼选鸟（GPL-3.0，它所用的 YOLO 是 AGPL；2026-11-19 核对，见 `docs/requires-verification.md`）。不用 YOLO（AGPL）。
 - 仓库和代码叫 BirdCM，界面中文名"观羽"。
 
 ## 2. 仓库结构
