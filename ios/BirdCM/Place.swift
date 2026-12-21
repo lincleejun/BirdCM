@@ -36,7 +36,7 @@ struct Place: Codable, Equatable {
     /// Coordinates are shown on a map snapshot and as a caption instead.
     var name:String {
         let s=Self.withoutCoordinates(label)
-        return s.isEmpty ? ["photo":String(localized:"照片拍摄位置"),"device":String(localized:"当前位置")][source] ?? String(localized:"地图选点"):s
+        return s.isEmpty ? ["photo":String(localized:"照片拍摄位置"),"device":String(localized:"当前位置")][source] ?? String(localized:"地图选点"):Self.display(s)
     }
     /// The label without a trailing "lat, lon"; empty when the label was only coordinates.
     static func withoutCoordinates(_ label:String) -> String {
