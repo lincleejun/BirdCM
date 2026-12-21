@@ -118,6 +118,40 @@ def test_a_congener_the_place_expects_more_is_named_for_checking():
     assert "closer" not in lk
 
 
+def test_genus_with_one_congener_here_names_it():
+    """Scan 31 (Bay Area, December): Tyto sp. split 0.45 / 0.31 / 0.24 between Western, Eastern and American Barn Owl;
+    with the split species' priors corrected only American is here (0.0074): it is named, at the genus's p."""
+    lk = confirm.decide(look(["Tyto alba", "Tyto javanica", "Tyto furcata", "Tyto deroepstorffi"], [0.45, 0.31, 0.24, 0.001],
+                             level="genus", genus_p=1.0), np.array([0.0, 0.0, 0.0074, 0.0]), np.array([0.0, 0.0, 0.006, 0.0]))
+    assert lk["level"] == "species" and lk["label"]["sci"] == "Tyto furcata" and lk["label"]["p"] == 1.0
+    assert lk["only_local"]["from"]["sci"] == "Tyto alba" and lk["check"] == "rare"
+    lk = confirm.decide(look(["Circus cinereus", "Circus hudsonius", "Circus cyaneus"], [0.55, 0.43, 0.02], level="genus", genus_p=1.0),
+                        np.array([0.0002, 0.99, 0.0003]), np.array([0.0, 0.98, 0.0]))
+    assert lk["level"] == "species" and lk["label"]["sci"] == "Circus hudsonius" and "check" not in lk
+
+
+def test_genus_with_several_congeners_here_stays_genus():
+    lk = confirm.decide(look(["Zonotrichia atricapilla", "Zonotrichia leucophrys"], [0.6, 0.4], level="genus", genus_p=1.0),
+                        np.array([0.6, 0.7]), np.array([0.5, 0.6]))
+    assert lk["level"] == "genus" and "only_local" not in lk
+
+
+def test_only_local_needs_evidence_and_keeps_the_veto():
+    w = np.array([0.0, 0.5])
+    # the local congener at ~0 % in the top five is not enough
+    assert confirm.decide(look(["A b", "A c"], [0.99, 0.005], level="genus"), w, w)["level"] == "genus"
+    # an unmapped congener might be the one here
+    assert confirm.decide(look(["A b", "A c", "A d"], [0.6, 0.3, 0.1], level="genus"), np.array([0.0, 0.5, np.nan]), w)["level"] == "genus"
+    # the first name set aside by the range rule (0.001 <= prior < EPS) is not brought back as the only one here
+    lk = confirm.decide(look(["Zonotrichia capensis", "Passerella iliaca"], [0.95, 0.03], genus_p=0.95), np.array([0.0028, 0.5]), w)
+    assert lk["level"] == "genus" and "only_local" not in lk
+
+
+def test_no_place_changes_nothing():
+    lk = look(["Tyto alba", "Tyto furcata"], [0.6, 0.4], level="genus", genus_p=1.0)
+    assert confirm.decide(lk, None, None)["level"] == "genus" and "only_local" not in lk
+
+
 @pytest.mark.skipif(_P is None or "geo" not in (_P or {}), reason="geo model not installed")
 def test_split_species_without_their_own_prior_are_absent_where_the_rarity_table_says_so():
     """Engine._place: Western / Eastern Barn Owl (shared label, no label) are 0 in California in December, American

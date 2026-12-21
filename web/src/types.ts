@@ -12,6 +12,7 @@ export interface Species {
   level: "species" | "genus" | "uncertain"; label: Name | null; top5: Name[]; geo: boolean;
   genus?: Name | null; max_cos?: number | null;
   consensus?: { support: number; frames: number };    // set on a burst correction (PhotoRow.species_fix)
+  only_local?: { from: Name; prior: number };          // genus sure, the only one of its names in the top five found here
   rarity?: Rarity | null;                             // the corrected species' rarity
   visual?: Name & { margin: number };                  // the picture alone, before the location prior
   check?: "rare";                                      // confirmed, but not expected over most of the place (请核对)

@@ -9,7 +9,10 @@ Per look (one box), after the tower, on the posterior's first name:
   why ("override": the picture's first name, and a congener that does live here when the top five has one).
   Strong visual evidence does not rescue it: on the evaluation set a visual top-1 >= 0.80 against a prior < EPS was
   right 0 times in 31 (docs/eval.md), so there is no such exception.
-Candidates keep the posterior's order; nothing is moved to the top. Burst agreement comes afterwards (stars.consensus).
+- genus level, and of the genus's names in the top five exactly one can be here (prior >= OCCUR): that species, at the
+  genus's p ("only_local"; docs/deviations.md 90).
+Candidates keep the posterior's order; nothing is moved to the top. Burst agreement comes afterwards (stars.consensus,
+then stars.neighbours across bursts).
 """
 from __future__ import annotations
 
@@ -18,6 +21,8 @@ from birdcm.tower import level_of
 EPS = 0.01          # prior below this: not expected (gardener's range EPS)
 LOOK_P, LOOK_RATIO = 0.01, 2.0   # a congener in the top five at >= 1 % whose prior here is >= 2x the first name's: "请核对"
 TAU = 0.05          # prior at least this: the species "lives here" (a congener to suggest; the median for the flag)
+OCCUR = 0.001       # prior at least this: a congener "can be here" when the genus is sure and the place picks the species
+#                     (BirdNET reads 0.0074 for the barn owl in the Bay Area in winter; foreign congeners read <= 0.0004)
 
 
 def decide(look: dict, wide, typical) -> dict:
@@ -40,7 +45,7 @@ def decide(look: dict, wide, typical) -> dict:
                          and wide[j] == wide[j] and wide[j] >= LOOK_RATIO * wide[i]), None)
             if near:
                 look["closer"] = near
-        return look
+        return _only_local(look, ids, wide, typical)
     gen = look["top5"][0]["sci"].split(" ")[0]
     local = next((c for c, j in zip(look["top5"][1:], ids[1:]) if c["sci"].split(" ")[0] == gen and wide[j] >= TAU), None)  # NaN: no
     look["override"] = {"why": "range", "visual": look["top5"][0], "local": local}
@@ -48,4 +53,26 @@ def decide(look: dict, wide, typical) -> dict:
         g = look["genus"]
         look["level"] = level_of(0.0, 0.0, g["p"])
         look["label"] = g if look["level"] == "genus" else None
+    return _only_local(look, ids, wide, typical)
+
+
+def _only_local(look: dict, ids, wide, typical) -> dict:
+    """Genus level, and of that genus's names in the top five exactly one can be here (prior >= OCCUR), none unknown,
+    at >= LOOK_P and not the first name the range rule just set aside: the bird is that one (Tyto sp. in California -> American Barn Owl, Circus sp. -> Northern Harrier). Its p is the
+    genus's (sure of the genus, the place settles the species); "only_local" says so. Two or more possible: genus stays."""
+    if look["level"] != "genus":
+        return look
+    gen = look["genus"]["sci"].removesuffix(" sp.")
+    mine = [(c, j) for c, j in zip(look["top5"], ids) if c["sci"].split(" ")[0] == gen]
+    if any(wide[j] != wide[j] for _, j in mine):           # an unmapped congener: it might be the one here
+        return look
+    here = [(c, j) for c, j in mine if wide[j] >= OCCUR]
+    if len(here) != 1:
+        return look
+    c, j = here[0]
+    if c["p"] < LOOK_P or (j == ids[0] and wide[j] < EPS):   # a name at ~0 %, or the range rule's own veto: not undone
+        return look
+    look.update(level="species", label={**c, "p": look["genus"]["p"]}, only_local={"from": look["top5"][0], "prior": round(float(wide[j]), 4)})
+    if typical[j] < TAU:
+        look["check"] = "rare"
     return look

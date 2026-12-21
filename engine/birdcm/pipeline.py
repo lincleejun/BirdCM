@@ -67,7 +67,7 @@ def fingerprint(region, model_digest: str | None = None, data: str | None = None
     cfg["geo_floor"] = geo.FLOOR
     from birdcm import confirm
     cfg["confirm"] = [confirm.EPS, confirm.TAU, confirm.LOOK_P, confirm.LOOK_RATIO, geo.NEAR, geo.WEEKS, geo.UNKNOWN_PRIOR, geo.NEAR_EDGE,
-                      geo.DAUGHTER_TIER]
+                      confirm.OCCUR, geo.DAUGHTER_TIER]
     s = json.dumps([model_digest or models.digest(), data, PIPELINE_VERSION, cfg, geo.fingerprint_key(region, old_key)], sort_keys=True)
     return hashlib.sha256(s.encode()).hexdigest()[:16]
 
@@ -456,7 +456,7 @@ def build(it: dict, d: dict, exif: dict, boxes: list, rects: list, looks: list, 
         dets.append({"box": [round(v, 5) for v in b], "score": round(score, 4), "clear": lk["clear"],
                      "species": {"level": lk["level"], "label": lk["label"], "top5": lk["top5"], "geo": where is not None,
                                  "genus": lk.get("genus"), "max_cos": lk.get("max_cos"), "visual": lk.get("visual"),
-                                 **{k: lk[k] for k in ("check", "override", "prior", "closer") if k in lk}},
+                                 **{k: lk[k] for k in ("check", "override", "prior", "closer", "only_local") if k in lk}},
                      # eyes, beak and flight only for a clear bird (the gate exists because they are noise otherwise)
                      "eye": to(lk["eyes"][k], rect) if clear else None, "eye_p": round(lk["p_eyes"][k], 4) if clear else None,
                      "beak": to(lk["beak"], rect) if clear else None, "beak_p": round(lk["p_beak"], 4) if clear else None,

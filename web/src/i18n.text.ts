@@ -289,6 +289,7 @@ export const M = {
   "names.looks_most": ["图像最像：", "The image looks most like "],
   "names.only_genus": [" · 但此地此季几乎没有它，所以只报到属", " · but it is hardly ever here this season, so only the genus is given"],
   "names.only_uncertain": [" · 但此地此季几乎没有它，所以只报到“不确定”", " · but it is hardly ever here this season, so it is reported as “uncertain”"],
+  "names.only_here": [" · 这一属里此地只有它，所以按地点定到种", " · of its genus only this one is found here, so the place settles the species"],
   "names.local_congener": ["；当地有的同属：", "; a congener found here: "],
   "names.flip_tag": ["近似种来回跳", "Look-alikes flip"],
   "names.flip_1": [" 这一组同一只鸟在 {a} 和 ", " This burst names the same bird as {a} and "],
