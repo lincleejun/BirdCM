@@ -99,6 +99,7 @@ class PhotoResult(TypedDict):
     sharpness_window: Box | None    # where it was measured
     clip_hi: NotRequired[float | None]   # share of the subject's core blown (all channels >= 254); absent in results before v10
     clip_lo: NotRequired[float | None]   # ... crushed (all channels <= 3); stars.py turns both into exposure_malus
+    rescue: NotRequired[dict]            # looked at again on a crop around its neighbours' bird (pipeline.rescue_hints): {hint, found}
     aesthetic: float | None         # 0-1 (EVA general score / 10), whole photo
     rarity: Rarity | None           # pending: rarity table
     rejected: bool                  # 淘汰: no bird, or no clear bird

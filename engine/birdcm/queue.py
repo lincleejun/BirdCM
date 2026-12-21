@@ -144,8 +144,33 @@ class Scheduler:
         if state == "stopping":
             self.store.set_state(sid, "paused", when=("stopping",))
         elif state == "running" and not self.store.unfinished(sid):
-            self.finalize(sid)
+            self.rescue(sid, fp, scan["region"])
+            if self.store.state(sid) == "running":
+                self.finalize(sid)
+            elif self.store.state(sid) == "stopping":
+                self.store.set_state(sid, "paused", when=("stopping",))
         return True
+
+    def rescue(self, sid: int, fp: str, region) -> None:
+        """A second look (pipeline.rescue_hints) at the photos where nothing was found though the frames around them hold
+        a bird at one place: the detector again on a crop there, the clear-bird gate unchanged. Each photo once (its
+        result says "rescue"); a failure keeps the first result. ponytail: a stop during it skips the rest at resume
+        (finalize follows), fine while it is seconds long."""
+        from birdcm.pipeline import rescue_hints
+        rows = self.store.rows_for_rating(sid)
+        hints = rescue_hints(rows)
+        if not hints:
+            return
+        items = [{"id": r["id"], "path": r["path"], "size": r["size"], "mtime_ns": r["mtime_ns"], "hint": hints[r["id"]]}
+                 for r in rows if r["id"] in hints]
+        try:
+            for it, res, err in self.engine.run(items, region=region,
+                                                should_stop=lambda: self._quit.is_set() or self.store.state(sid) != "running",
+                                                between=self.drain):
+                if res is not None:
+                    self.store.commit(it["id"], res, None, fp)
+        except Exception:  # noqa: BLE001 - the first results stand
+            traceback.print_exc()
 
     def finalize(self, sid: int) -> None:
         """Group bursts and rate, deterministically from the stored rows; safe to redo after a crash. A stop that got in
