@@ -229,6 +229,7 @@ export default function Results({ scanId, onBack, onOpen, catalogue, brand, nav 
   const [changesOff, setChangesOff] = useState(() => { try { return localStorage.getItem(`birdcm.changesOff.${scanId}`) === "1"; } catch { return false; } });
   const [changesOpen, setChangesOpen] = useState(false);
   const engine = useEngine()?.engine;
+  const [skippedNote] = useState(() => sessionStorage.getItem(`skipped:${scanId}`));    // set by the start page (main.tsx)
   const [scan, setScan] = useState<Scan | null>(null);
   const [raw, setPhotos] = useState<PhotoRow[]>([]);
   // what the page shows: a burst's majority species replaces a frame's own (kept as species_own) when stars.py says so
@@ -506,12 +507,12 @@ export default function Results({ scanId, onBack, onOpen, catalogue, brand, nav 
   }
   const rareNames = [...rare.values()].join(t("results.list_sep"));
   const stepText = complete ? "" : scan.state === "failed" ? ` · ${scan.error ?? ""}` : " · " + t(phase === "paused" ? "results.step_paused"
-    : scan.state === "stopping" ? "results.step_stopping" : scan.state === "queued" ? (engine === "loading" ? "results.step_wait_models" : engine === "error" ? "results.step_model_error" : "results.step_wait_scan") : scan.state === "finalizing" ? "results.step_bursts" : "results.step_running");
+    : scan.state === "stopping" ? "results.step_stopping" : scan.state === "queued" ? (engine === "loading" || engine === "missing" || engine === "downloading" ? "results.step_wait_models" : engine === "error" ? "results.step_model_error" : "results.step_wait_scan") : scan.state === "finalizing" ? "results.step_bursts" : "results.step_running");
   const days = photos.map((p) => p.result?.exif.taken_at?.slice(0, 10)).filter(Boolean).sort() as string[];
   const dateRange = days.length ? (days[0] === days[days.length - 1] ? days[0] : `${days[0]} – ${days[days.length - 1].slice(5)}`) : "";
   const folderName = scan.folder.split("/").filter(Boolean).pop() ?? scan.folder;
   const state = complete ? t("results.n_photos", { n: c.total }) + (c.failed ? t("results.n_failed", { n: c.failed }) : "")
-    : `${t(phase === "paused" ? (scan.state === "failed" ? "results.st_failed" : "results.st_paused") : scan.state === "stopping" ? "results.st_stopping" : scan.state === "finalizing" ? "results.st_finalizing" : scan.state === "queued" ? (engine === "loading" ? "results.wait_models" : engine === "error" ? "results.model_error_wait" : "results.st_queued") : "results.st_running")} ${finished} / ${c.total}`;
+    : `${t(phase === "paused" ? (scan.state === "failed" ? "results.st_failed" : "results.st_paused") : scan.state === "stopping" ? "results.st_stopping" : scan.state === "finalizing" ? "results.st_finalizing" : scan.state === "queued" ? (engine === "loading" || engine === "missing" || engine === "downloading" ? "results.wait_models" : engine === "error" ? "results.model_error_wait" : "results.st_queued") : "results.st_running")} ${finished} / ${c.total}`;
 
   const key = (p: PhotoRow) => { const r = p.result, sp = r?.species; return !r || r.rejected || !sp ? "x" : `${sp.level}:${sp.label?.sci ?? ""}`; };
   const changes = complete && prevRows ? (() => {
@@ -564,6 +565,7 @@ export default function Results({ scanId, onBack, onOpen, catalogue, brand, nav 
         </div>
         {!complete && <progress className="bar-progress" value={finished} max={c.total || 1} aria-label={t("results.progress")} />}
       </header>
+      {skippedNote && <p className="warn-strip" role="status">{t("first.skipped", { note: skippedNote })}</p>}
       {scan.state === "failed" && <p className="warn-strip stale" role="alert">{t("results.scan_failed")}{scan.error ?? t("results.no_reason")}</p>}
       {rel.newer ? (
         <p className="warn-strip" role="status">
