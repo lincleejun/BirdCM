@@ -332,6 +332,10 @@ def test_api_settings_and_reference(net, tmp_path):
     r = c.get("/api/species/reference?sci=Passer%20domesticus", headers=h).json()
     assert r["summary"]["state"] == "missing" and r["image"]["state"] == "missing" and net.calls == []   # GET never asks
     assert c.post("/api/species/reference", json={"sci": "Passer domesticus"}, headers=h).status_code == 403
+    # on by default, but nothing is asked before the disclosure is acknowledged
+    r = c.post("/api/species/reference", json={"sci": "Passer domesticus"}, headers=w).json()
+    assert r["summary"]["state"] == "undisclosed" and r["image"]["state"] == "undisclosed" and net.calls == []
+    assert c.post("/api/online/settings", json={"disclosed": True}, headers=w).json()["enabled"] is True
     r = c.post("/api/species/reference", json={"sci": "Passer domesticus"}, headers=w).json()
     assert r["summary"]["state"] == "ok" and r["image"]["state"] == "ok" and any(x["name"] == "eBird" for x in r["links"])
     assert c.get("/api/species/reference/image?sci=Passer%20domesticus", headers=h).content[:2] == b"\xff\xd8"

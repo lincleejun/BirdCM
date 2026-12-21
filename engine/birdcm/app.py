@@ -19,7 +19,7 @@ from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Request
-from fastapi.responses import FileResponse, Response, StreamingResponse
+from fastapi.responses import FileResponse, JSONResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 from starlette.concurrency import run_in_threadpool
@@ -344,6 +344,38 @@ def verify_variants(store: Store, sid: int, variants: dict[str, list[str]]) -> N
         store.unpair(sid, wrong)
 
 
+def download_progress(files: list[dict]) -> dict:
+    """While required models are missing: {active (a models-fetch runs), file, done, total} in bytes, .part files counted
+    (they are kept between attempts, admin.models_fetch)."""
+    from birdcm import admin
+    size = {e["name"]: e["bytes"] for e in models.manifest()["file"]}
+    todo = [f["name"] for f in files if not f["path"] and f["released"]]
+    d = config.cache_dir() / "models"
+
+    def part(n: str) -> int:
+        try:
+            return (d / f"{n}.part").stat().st_size
+        except OSError:
+            return 0
+    on = admin.fetching()
+    return {"active": on is not None, "file": on or None, "done": sum(min(part(n), size[n]) for n in todo),
+            "total": sum(size[n] for n in todo)}
+
+
+def skipped_types(folder: Path, recursive: bool) -> dict[str, int]:
+    """Files a scan leaves out for their extension ({".cr3": 12}), with list_photos' rules (hidden skipped); our own .xmp
+    sidecars are not photos and not counted. ponytail: a second walk of the folder, fold into list_photos if it shows."""
+    from collections import Counter
+    it = folder.rglob("*") if recursive else folder.iterdir()
+    return dict(Counter(p.suffix.lower() or "(none)" for p in it
+                        if p.suffix.lower() not in decode.SCAN_EXT | {".xmp"} and p.is_file()
+                        and not any(part.startswith(".") for part in p.relative_to(folder).parts)).most_common())
+
+
+def type_list(skipped: dict[str, int]) -> str:
+    return t("app.list_sep").join(t("app.skipped_type", n=n, ext=x.lstrip(".").upper()) for x, n in skipped.items())
+
+
 def create_app(port: int = 8765, token: str | None = None, store: Store | None = None,
                engine_factory=None, start_scheduler: bool = True) -> FastAPI:
     token = token or secrets.token_urlsafe(24)
@@ -376,6 +408,11 @@ def create_app(port: int = 8765, token: str | None = None, store: Store | None =
     from starlette.middleware.gzip import GZipMiddleware
     api.add_middleware(GZipMiddleware, minimum_size=4096)    # the list snapshot is JSON: ~1/10 on the wire (event streams excluded)
     api.add_middleware(Lang)
+
+    @api.exception_handler(PermissionError)
+    async def no_access(_request, e: PermissionError):
+        """macOS privacy (TCC) or file permissions refused a folder or file: say where to allow it, not 500."""
+        return JSONResponse({"detail": t("app.no_access", p=e.filename or "")}, status_code=400)
     api.state.store, api.state.scheduler, api.state.token = store, sched, token
 
     def get_scan(sid: int) -> dict:
@@ -392,10 +429,14 @@ def create_app(port: int = 8765, token: str | None = None, store: Store | None =
     def models_status():
         """ready = the files are here; engine = loading | ready | error (loaded in the background at start-up)."""
         st = models.status()
-        if st["ready"] and sched.state == "error" and (sched.load_error or "").startswith("FileNotFoundError"):
+        no_files = sched.state == "error" and (sched.load_error or "").startswith("FileNotFoundError")
+        if st["ready"] and no_files:
             sched.retry()                              # the missing files were downloaded meanwhile: load, no click needed
+        dl = download_progress(st["files"])
+        # files not here yet is not an error: "downloading" (a models-fetch runs) or "missing" (none runs: start one)
+        engine = ("downloading" if dl["active"] else "missing") if no_files and not st["ready"] else sched.state
         return {**st, "exiftool": decode.ExifTool.available(), "engine_error": sched.engine_error,
-                "engine": sched.state, "load_error": sched.load_error}
+                "engine": engine, "load_error": sched.load_error, "download": dl}
 
     @api.post("/api/models/retry")
     def models_retry():
@@ -438,24 +479,34 @@ def create_app(port: int = 8765, token: str | None = None, store: Store | None =
     @api.post("/api/scans")
     def new_scan(body: NewScan):
         folder = Path(body.folder).expanduser()
-        if not folder.is_absolute() or not folder.is_dir():
-            raise HTTPException(400, t("app.not_dir", p=body.folder))
-        folder = folder.resolve()
-        try:
-            config.check_own_dirs(folder)
-            stars.validate(body.ratio)
-            check_location(body.region)
-        except ValueError as e:
-            raise HTTPException(400, str(e)) from None
-        try:
-            shots, variants = decode.pair_variants(decode.list_photos(folder, body.recursive))    # names only: instant
-            files = [(str(p), (st := p.stat()).st_size, st.st_mtime_ns) for p in shots]
-        except ValueError as e:
-            raise HTTPException(400, str(e)) from None
+        try:                                           # PermissionError (macOS privacy) goes to no_access
+            if not folder.is_absolute() or not folder.is_dir():
+                raise HTTPException(400, t("app.not_dir", p=body.folder))
+            folder = folder.resolve()
+            try:
+                config.check_own_dirs(folder)
+                stars.validate(body.ratio)
+                check_location(body.region)
+            except ValueError as e:
+                raise HTTPException(400, str(e)) from None
+            try:
+                shots, variants = decode.pair_variants(decode.list_photos(folder, body.recursive))    # names only: instant
+                files = [(str(p), (st := p.stat()).st_size, st.st_mtime_ns) for p in shots]
+            except ValueError as e:
+                raise HTTPException(400, str(e)) from None
+            skipped = skipped_types(folder, body.recursive)
+        except PermissionError:
+            raise
+        except OSError as e:                           # a disk unplugged, an I/O error: a message, not a 500
+            raise HTTPException(400, t("app.folder_unreadable", p=body.folder, e=e.strerror or e)) from None
+        if not files:                                  # no scan with nothing in it (it would stay in 最近扫描)
+            raise HTTPException(400, t("app.no_photos", p=folder, types=", ".join(sorted(x.lstrip(".").upper() for x in decode.SCAN_EXT)))
+                                + (t("app.no_photos_skipped", list=type_list(skipped)) if skipped else ""))
         sid = store.create_scan(str(folder), body.recursive, body.region, body.ratio, fingerprint(body.region), files, variants)
         threading.Thread(target=verify_variants, args=(store, sid, variants), daemon=True).start()
         sched.wake.set()
-        return {"id": sid, "photos": len(files)}
+        return {"id": sid, "photos": len(files), "skipped": skipped,
+                "skipped_note": t("app.skipped_note", list=type_list(skipped)) if skipped else None}
 
     @api.get("/api/scans")
     def list_scans(all: bool = False):
@@ -1317,10 +1368,12 @@ def create_app(port: int = 8765, token: str | None = None, store: Store | None =
     from birdcm import online
 
     def reference(sci: str, refresh: bool, kinds: tuple = ("summary", "image"), force: bool = False) -> dict:
-        net = refresh and online.settings()["enabled"]
+        st = online.settings()
+        net = refresh and st["enabled"] and st["disclosed"]   # nothing leaves the machine before the disclosure is read
         out = {k: online.card(k, sci[:200], net, force) for k in kinds}
         if refresh and not net:
-            out = {k: {**v, "state": "off"} if v["state"] in ("missing", "unavailable") else v for k, v in out.items()}
+            off = "off" if not st["enabled"] else "undisclosed"
+            out = {k: {**v, "state": off} if v["state"] in ("missing", "unavailable") else v for k, v in out.items()}
         return {**out, "links": online.links(online.mapping(sci[:200]), sci)}
 
     @api.get("/api/online/settings")

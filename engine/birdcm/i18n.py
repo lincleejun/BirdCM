@@ -309,6 +309,18 @@ MSG: dict[str, tuple[str, str]] = {
     "admin.copy_incomplete": ("复制不完整（{copied} / {moved} 字节），原位置未改动", "The copy is incomplete ({copied} / {moved} bytes); the original location is unchanged"),
     "admin.sha_mismatch": ("sha256 不符", "sha256 mismatch"),
     "admin.stop_first_models": ("先停止服务再删除模型", "Stop the engine before deleting the models"),
+    # ---- first run (requires/firstrun): downloads, folder access, unsupported files ----
+    "admin.fetch_busy": ("已经有一个模型下载在进行", "A model download is already running"),
+    "app.no_access": ("macOS 不允许观羽读取 {p}。请到「系统设置 › 隐私与安全性 › 文件与文件夹」里允许观羽访问这个位置"
+                      "（外接磁盘是「可移除的宗卷」；从终端运行时允许的是终端），然后再试。",
+                      "macOS does not let GuanYu read {p}. Allow GuanYu to access it in System Settings › Privacy & Security › "
+                      "Files and Folders (Removable Volumes for an external disk; Terminal when run from a terminal), then try again."),
+    "app.folder_unreadable": ("读不了文件夹 {p}：{e}", "Cannot read the folder {p}: {e}"),
+    "app.no_photos": ("{p} 里没有观羽能处理的照片（支持 {types}）。", "{p} has no photos GuanYu can process (supported: {types})."),
+    "app.no_photos_skipped": ("跳过了：{list}。", " Skipped: {list}."),
+    "app.skipped_note": ("有些文件格式不支持，没有扫描：{list}。", "Some files are in formats that are not supported and were not scanned: {list}."),
+    "app.skipped_type": ("{n} 个 {ext}", "{n} {ext}"),
+    "app.list_sep": ("、", ", "),
 }
 
 
