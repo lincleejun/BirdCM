@@ -89,6 +89,11 @@
     只分析和评星原 RAW，衍生文件列在右侧面板和导出的"衍生文件"列。HDR / 全景合成不算（不是一对一）。是否有衍生文件不参与评星。
 31. **模型文件可缺**：clear / aesthetic / 两张 rarity 表四个文件还没发布，缺了也能运行（不做"清楚的鸟"判断 / 不用美学分 / 没有稀有度表时显示"不可用"，不是"数据不足"），
     `birdcm models`、`birdcm scan`、启动日志、首页和结果页都会说明，并写明对淘汰和星级的影响。
+    2026-12-20 更新：`clear.safetensors` 和只用 CC0 / CC BY 4.0 GBIF 记录重建的全球稀有度表 `rarity-global-open.sqlite` 改为发布
+    （`models.toml` 里 `released` 不再是 false）。仍未发布的是 `aesthetic.safetensors`（训练图片许可未定）和两张未经许可筛选的稀有度表
+    （`rarity-us-ca-cn.sqlite`、`rarity-global.sqlite`）。同一角色两份文件时用 `models.toml` 里排在前面、已安装的那份（装了未筛选的全球表就用它），
+    另一份显示「已有替代」（superseded），不算缺、不下载。开放表没有美国 / 中国的 0.5° 网格和 `cn_protected` 表：鸟的价值本地部分按州 / 省算，
+    中国保护等级照旧来自 `engine/birdcm/data/cn_protected_birds.tsv`。
 32. **连拍组修正**（Codex E1）：一帧要对某个种的概率 ≥ 5% 才算支持它；已经确认成另一个种的帧不改（一组里可能有两只鸟）；没有证据的帧也不改。
 33. **地区模型里没有的 744 个鸟种**（Codex C2）：先验算"未知"（后验里按 0.05），不再当作"这里没有"去否决。
 34. **每种至少一张**（Codex E2）：也要过"质量太差不为凑数给星"的门槛；决策条显示其中有几张是保底。
