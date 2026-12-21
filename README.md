@@ -33,8 +33,8 @@
 - 并排对比：按 C 和同一连拍组的相邻一张对比，两边一起缩放。
 - 多选：Command（或 Ctrl）加点击多选，Shift 加点击选一段，然后一次设星或改鸟种。
 - 改正鸟种：认错了可以搜中文名、英文名或学名改正。改正按文件记住，重新扫描后仍然有效。
-- 单张识别：顶部「认一张」（这是什么鸟），选一张照片或拖进来，在本机识别，结果记进历史。支持 ARW、DNG、JPG、PNG。
-- 连拍取一致结果；IUCN 受威胁等级；当地稀有度（数据表暂未发布，见下方许可）。
+- 单张识别：顶部「认一张」（这是什么鸟），选一张照片或拖进来，在本机识别，结果记进历史。支持 RAW（ARW、CR3、CR2、NEF、RAF、RW2、ORF、DNG）、JPG、PNG。
+- 连拍取一致结果；IUCN 受威胁等级；当地稀有度（按 GBIF 里 CC0 / CC BY 的观察记录，见下方许可）。
 - 鸟种清单、统计、日历、地图。
 - 导出 CSV / JSON、[eBird 文件](docs/ebird.md)。导出时可以只导出有星的照片。
 - 给 Lightroom 的 XMP 边车（星级、鸟种关键字）：只有你在导出框里点了「写 XMP 边车」，才在 RAW 旁写同名 `.xmp`，可撤回。不改原片。
@@ -55,9 +55,10 @@
 
 ## 支持的相机和文件
 
-- 扫描文件夹时读 **ARW、DNG、JPG**（`.arw` `.dng` `.jpg` `.jpeg`）。别的文件会被跳过。
-- 主要在索尼 ARW 上用过。相机记录的对焦点目前只读索尼的；别的相机照样能识别，只是不用对焦点。
-- 尼康、佳能、富士等其他品牌的 RAW（NEF、CR3、RAF 等）还不能扫描，在计划中。现在可以先用相机或 Lightroom 导出的 JPG 或 DNG。
+- 扫描文件夹时读 **索尼 ARW、佳能 CR3 / CR2、尼康 NEF、富士 RAF、松下 RW2、奥林巴斯 ORF、DNG、JPG**（`.arw` `.cr3` `.cr2` `.nef` `.raf` `.rw2` `.orf` `.dng` `.jpg` `.jpeg`）。别的文件会被跳过，扫描结果里会列出跳过了哪些类型。
+- 主要在索尼 ARW 上用过。其他品牌的 RAW 用公开样片验证过解码和对焦点，没有大量实拍。
+- 相机记录的对焦点读索尼、佳能、尼康、富士的 RAW；相机直出的 JPG 和转换出的 DNG 不读。手动对焦没有对焦点。
+- 限制：松下、奥林巴斯只解码，不读对焦点；尼康单反用取景器对焦时文件里没有对焦点坐标，所以没有对焦点（实时取景和无反有）；尼康和富士的对焦点只做了部分验证（尼康竖拍、富士横拍没能完全区分方向）。没有对焦点时照样识别和打星，只是不用对焦点。
 
 ## 需要什么
 
@@ -87,7 +88,7 @@
 
 1. 第一次打开会出现欢迎窗口，写着要下载多少模型和文件放在哪里。
 2. 点「开始使用」。它从 GitHub 下载模型，逐个校验，然后启动并打开浏览器。
-3. 有几个文件还没公开（美学分、「是否清楚的鸟」判断、稀有度表），会显示「尚未发布」。不影响使用，影响见 [星级是什么意思](docs/stars-guide.md)。
+3. 美学分模型还没公开（训练图片的许可在确认），会显示「尚未发布」；另外两份未经许可筛选的稀有度表也不发布，已有公开稀有度表时显示「已有替代」。没有美学分也能扫描，影响见 [星级是什么意思](docs/stars-guide.md)。
 4. 在浏览器里选一个照片文件夹，给拍摄地点（可以不给），选留片比例，开始。结果一张一张出来，全部扫完后给星级。
 
 之后再打开观羽，或点菜单栏小鸟里的「打开观羽」，都会打开这个网页。
@@ -117,6 +118,7 @@
 | 鸟种的 Wikipedia 条目名、Commons 文件名 | Wikipedia / Wikimedia（zh/en.wikipedia.org、commons.wikimedia.org、upload/thumb.wikimedia.org） | 打开一个鸟种页时（已缓存且够新就不再问） | **开** | 鸟种页「物种参考」一行，取消「在线资料（Wikipedia / Wikimedia）」 |
 | 检查更新：一个不带任何信息的请求（不带 cookie、安装编号、当前版本号） | GitHub（api.github.com） | 每天最多一次 | 关 | 鸟种页「物种参考」一行，「检查更新（GitHub）」 |
 | 鸟种页的 eBird、Wikipedia 等链接（含学名） | 对应网站 | 只在你点链接时，由浏览器打开 | — | 不点即可 |
+| 「报告问题…」：GitHub 新建问题页，预填观羽版本和 macOS 版本（没有路径、日志或别的信息） | GitHub（github.com），由浏览器打开 | 只在你点菜单栏里的「报告问题…」时 | — | 不点即可；页面打开后不提交也不会发出 |
 
 「物种参考」这一行在记录里任一鸟种的页面上，三个开关都在这里，旁边还有「删除网络缓存」。
 
@@ -171,7 +173,9 @@ iPhone 版：像其他应用一样长按图标删除。
 - 模型和数据不全是 MIT，各有自己的许可，见 [NOTICE.md](NOTICE.md)。
 - 眼/喙模型头和飞行模型头**仅限非商业用途**。说明草稿见 [模型许可问答](docs/faq-model-licences.md)。
 - IUCN 受威胁等级表（`engine/birdcm/data/iucn.csv`）**不属于 MIT**，按 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/legalcode) 使用和再分发：来源 IUCN 红色名录 2026-1（经 GBIF 发布，doi:10.15468/0qnb58），我们只保留鸟类的全球等级代码并按学名匹配到 AviList，详见同目录的 [iucn-LICENSE.md](engine/birdcm/data/iucn-LICENSE.md)。
-- 清晰度门槛、美学模型头和稀有度表的数据许可还在确认，暂未发布。
+- 「是否清楚的鸟」判断只用 CC BY / CC0 照片训练，训练照片和署名列在 `clear-training-photos.csv`，和模型一起发布。
+- 稀有度表只用 GBIF 上许可为 CC0 或 CC BY 4.0 的观察记录，署名是 GBIF.org 和 `gbif-sources.csv` 里列出的数据发布者，条款见 [DATA-LICENSE](docs/data-licenses/rarity-global-open-DATA-LICENSE.md)。
+- 美学模型头的训练图片许可还在确认，暂未发布。
 
 ## 从源码运行（Mac）
 
@@ -218,8 +222,8 @@ iOS 的构建与测试见 [ios/README.md](ios/README.md)；如何发版见 [docs
 - Side-by-side compare: C compares with the next photo of the same burst; both sides zoom together.
 - Multi-select: Command (or Ctrl) click adds photos, Shift click selects a range; then set stars or the species for all of them.
 - Correct a species: search by Chinese, English or Latin name. The correction is remembered per file and survives a re-scan.
-- Single photo: "One photo" in the top bar (What bird is this) identifies one photo on this computer (ARW, DNG, JPG, PNG) and keeps it in the history.
-- One answer per burst; IUCN Red List category; local rarity (its tables are not released yet, see Licence).
+- Single photo: "One photo" in the top bar (What bird is this) identifies one photo on this computer (RAW: ARW, CR3, CR2, NEF, RAF, RW2, ORF, DNG; JPG, PNG) and keeps it in the history.
+- One answer per burst; IUCN Red List category; local rarity (from CC0 / CC BY GBIF records, see Licence).
 - Species list, statistics, calendar, map.
 - Export CSV / JSON and an [eBird file](docs/ebird.md); optionally only the starred photos.
 - XMP sidecars for Lightroom (stars, species keywords): written beside the RAWs only when you click "Write XMP sidecars…" in the export dialog, and undoable. Originals are not changed.
@@ -238,9 +242,10 @@ Interface language: Simplified Chinese or English. The web page follows the brow
 
 ## Cameras and files
 
-- A folder scan reads **ARW, DNG and JPG** (`.arw` `.dng` `.jpg` `.jpeg`). Other files are skipped.
-- Used mostly with Sony ARW. The camera's focus point is read from Sony files only; other cameras still work, without the focus point.
-- RAW files from other brands (Nikon NEF, Canon CR3, Fujifilm RAF and others) cannot be scanned yet; they are planned. For now, use JPG or DNG exported from the camera or Lightroom.
+- A folder scan reads **Sony ARW, Canon CR3 / CR2, Nikon NEF, Fujifilm RAF, Panasonic RW2, Olympus ORF, DNG and JPG** (`.arw` `.cr3` `.cr2` `.nef` `.raf` `.rw2` `.orf` `.dng` `.jpg` `.jpeg`). Other files are skipped, and the results say which types were skipped.
+- Used mostly with Sony ARW. The other brands' RAWs were checked on public sample files (decoding and focus point), not on large real shoots.
+- The camera's focus point is read from Sony, Canon, Nikon and Fujifilm RAWs; not from in-camera JPGs or converted DNGs. Manual focus has no focus point.
+- Limits: Panasonic and Olympus are decoded only, without the focus point; a Nikon DSLR focusing through the viewfinder records no focus coordinates, so there is none (live view and mirrorless bodies do); Nikon and Fujifilm focus points were only partly verified (Nikon portrait and Fujifilm landscape samples could not tell every direction apart). Without a focus point photos are still identified and rated.
 
 ## Requirements
 
@@ -270,7 +275,7 @@ GuanYu has no Dock icon. It shows a small bird in the menu bar at the top of the
 
 1. A welcome window shows how much will be downloaded and where files are kept.
 2. Click "Get started". It downloads the models from GitHub, checks each one, starts, and opens your browser.
-3. A few files are not public yet (aesthetic score, the "clear bird" check, rarity tables) and show as "not released". GuanYu works without them; what changes is in [What the stars mean](docs/stars-guide.md#english).
+3. The aesthetic-score model is not public yet (the licence of its training images is being checked) and shows as "not released"; two rarity tables collected without the licence filter are not published either, and show as "Replaced" once the open rarity table is installed. Scans run without the aesthetic score; what changes is in [What the stars mean](docs/stars-guide.md#english).
 4. In the browser, choose a photo folder, give the place (optional), choose a keep ratio, and start. Results appear one by one; stars come once the whole folder is scanned.
 
 ## Install (iPhone)
@@ -300,6 +305,7 @@ These features do use the network. Every request shows your IP address to the se
 | The species' Wikipedia article title and Commons file name | Wikipedia / Wikimedia (zh/en.wikipedia.org, commons.wikimedia.org, upload/thumb.wikimedia.org) | When you open a species page (not again while the cache is fresh) | **On** | Species reference row: untick "Online reference (Wikipedia / Wikimedia)" |
 | Update check: a request carrying nothing (no cookie, install id or current version) | GitHub (api.github.com) | At most once a day | Off | Species reference row: "Check for updates (GitHub)" |
 | eBird, Wikipedia and other links on a species page (with the scientific name) | That website | Only when you click, in your browser | — | Don't click |
+| "Report a problem…": a new GitHub issue page prefilled with the GuanYu and macOS versions (no paths, log or anything else) | GitHub (github.com), opened in your browser | Only when you click "Report a problem…" in the menu | — | Don't click; nothing is sent unless you submit the issue |
 
 The Species reference row is on every species page in your records; all three switches and "Delete network cache" are there.
 
@@ -354,7 +360,9 @@ In plain words:
 - The models and data are not all MIT; each has its own terms, listed in [NOTICE.md](NOTICE.md).
 - The eye/beak and flight model heads are for **non-commercial use only**. A draft explanation: [Model licences FAQ](docs/faq-model-licences.md).
 - The IUCN Red List category table (`engine/birdcm/data/iucn.csv`) is **not MIT**; it is used and shared under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/legalcode). Details: [iucn-LICENSE.md](engine/birdcm/data/iucn-LICENSE.md).
-- The clear-bird gate, the aesthetic head and the rarity tables are not released yet while their data licences are checked.
+- The clear-bird gate is trained only on CC BY and CC0 photos; the photos and their attributions are listed in `clear-training-photos.csv`, published with the weights.
+- The rarity table uses only GBIF records licensed CC0 or CC BY 4.0. Attribution: GBIF.org and the data publishers listed in `gbif-sources.csv`; terms in [DATA-LICENSE](docs/data-licenses/rarity-global-open-DATA-LICENSE.md).
+- The aesthetic head is not released yet while the licence of its training images is checked.
 
 ## Run from source (Mac)
 
