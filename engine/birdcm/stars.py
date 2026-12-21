@@ -69,6 +69,9 @@ class Config:
     q2_min: float = 0.50              # 2★: Q at least this and (eye visible or flying)
     w_burst: float = 0.15             # how long the burst is (frames, percentile over the scan's bursts): a long burst is a moment
     burst_share: float = 0.5          # a burst of n frames may take about burst_share * n stars before d_burst bites (0 = flat)
+    sight_gap: float = 30.0           # a sighting: one confirmed species, one camera, frames at most this many s apart (0 = off)
+    sight_min: int = 5                # ... of at least this many frames: its best non-weak frame is starred first,
+    sight_cap: float = 0.5            # these taking at most this share of the budget
     alike: float = 0.10               # a 0★ frame whose head sharpness is within 10 % of its burst's starred frame (and aesthetic
                                       # within 0.03) is "差不多，任选其一": the owner's choice among such frames looked arbitrary
     # ---- quota ----
@@ -138,7 +141,8 @@ def validate(ratio: dict) -> dict:
     c = Config.from_ratio(ratio)
     unit = ("keep", "eye3", "burst3", "species3", "aes3", "q3_min", "q2_min", "q_floor", "species_min_p", "eye_vis_min",
             "outside_forgive_pct", "size3", "weak_size", "alike", "margin3", "burst_share", "fly_boost", "rare_boost",
-            "fly_bonus", "head_focus_bonus", "outside_focus_malus", "exposure_malus", "min_det", "clip_hi_max", "clip_lo_max")
+            "fly_bonus", "head_focus_bonus", "outside_focus_malus", "exposure_malus", "min_det", "clip_hi_max", "clip_lo_max",
+            "sight_cap")
     for k in unit:
         if not 0 <= getattr(c, k) <= 1:
             raise ValueError(t("stars.v_unit", k=k))
@@ -153,7 +157,8 @@ def validate(ratio: dict) -> dict:
     for k in ("min_sharp", "min_sharp3", "min_aes"):
         if getattr(c, k) is not None and getattr(c, k) < 0:
             raise ValueError(t("stars.v_negative", k=k))
-    if not float(c.burst_cap).is_integer() or not 0 <= c.burst_gap <= 3600:
+    if not float(c.burst_cap).is_integer() or not 0 <= c.burst_gap <= 3600 or not 0 <= c.sight_gap <= 3600 \
+            or not float(c.sight_min).is_integer() or c.sight_min < 0:
         raise ValueError(t("stars.v_burst"))
     if not 0 <= c.keep <= 1:
         raise ValueError(t("stars.v_keep"))
@@ -521,17 +526,24 @@ def _pctl(ids: list[int], value, alone: float = 1.0) -> dict[int, float]:
     return dict(zip(have, percentiles([value(i) for i in have]))) if len(have) > 1 else {i: alone for i in have}
 
 
-def _spend(budget: int, cand: list[int], q: dict, seq: dict, pools: dict, burst_of: dict, blen: dict, c: "Config") -> list[int]:
+def _spend(budget: int, cand: list[int], q: dict, seq: dict, pools: dict, burst_of: dict, blen: dict, c: "Config",
+           seed: list[int] = ()) -> list[int]:
     """The greedy budget: repeatedly take the photo with the highest Q x d_species^(taken in its species) x
     d_burst^(taken in its burst / allow). Photos of one species in one burst share both factors, so only that group's
     best remaining photo (by Q, then capture order) can win; within a species, the species factor is common, so its
     groups are kept in a heap without it. Only the groups touched by a pick are re-keyed: O(n log n) (Codex P1; the
-    old single heap re-scored every equal candidate of a species after each pick). Same order and ties as before."""
+    old single heap re-scored every equal candidate of a species after each pick). Same order and ties as before.
+    seed: photos taken first (they count in the budget and in both factors)."""
     import heapq
     taken_sp, taken_b = defaultdict(int), defaultdict(int)
+    for i in seed:
+        taken_sp[pools[i]] += 1
+        taken_b[burst_of[i]] += 1
     members: dict = defaultdict(list)                               # (species, burst) -> photos, best first
+    seeded = set(seed)
     for i in cand:
-        members[(pools[i], burst_of[i])].append(i)
+        if i not in seeded:
+            members[(pools[i], burst_of[i])].append(i)
     for g in members:
         members[g].sort(key=lambda i: (-q[i], seq[i]))
     head = {g: 0 for g in members}
@@ -570,7 +582,7 @@ def _spend(budget: int, cand: list[int], q: dict, seq: dict, pools: dict, burst_
     top: list = []
     for sp in sp_heap:
         push_top(sp)
-    chosen: list[int] = []
+    chosen: list[int] = list(seed)
     while top and len(chosen) < budget:
         _, _, sp, v = heapq.heappop(top)
         if v != sver[sp]:
@@ -594,6 +606,32 @@ def _spend(budget: int, cand: list[int], q: dict, seq: dict, pools: dict, burst_
         for t in touched:
             push_top(t)
     return chosen
+
+
+def _sightings(cand: list[int], res: dict, pools: dict, q: dict, seq: dict, c: "Config", budget: int) -> list[int]:
+    """The best frame of each sighting (a confirmed species seen by one camera, frames <= sight_gap s apart), best first,
+    at most sight_cap of the budget. Taken before the greedy budget, so a perched bird outshone by the scan's flight
+    shots still keeps one frame (scan 31: a juvenile Red-tailed Hawk's 47 frames all 比例已满), and the rest of the
+    budget, smaller by as many, trims the sightings that had most."""
+    if not c.sight_gap:
+        return []
+    by: dict = defaultdict(list)
+    for i in cand:
+        t = _seconds((res[i].get("exif") or {}).get("taken_at"))
+        if t is not None and not (pools[i].startswith("genus:") or pools[i] == "unconfirmed"):
+            ex = res[i].get("exif") or {}
+            by[(pools[i], ex.get("camera_id") or ex.get("camera") or "")].append((t, i))
+    runs = []
+    for frames in by.values():
+        frames.sort()
+        runs.append([frames[0][1]])
+        for (ta, _), (tb, b) in zip(frames, frames[1:]):
+            if tb - ta > c.sight_gap:
+                runs.append([])
+            runs[-1].append(b)
+    best = [max(r, key=lambda i: (q[i], -seq[i])) for r in runs if len(r) >= c.sight_min]
+    best.sort(key=lambda i: (-q[i], seq[i]))
+    return best[:int(c.sight_cap * budget)]
 
 
 def _select(rows: list[dict], res: dict, fixes: dict, bursts: dict, c: "Config", out: dict, seq: dict) -> None:
@@ -677,7 +715,8 @@ def _select(rows: list[dict], res: dict, fixes: dict, bursts: dict, c: "Config",
         x, a = res[i], area(i)
         return q[i] < c.q_floor or ((x.get("eye_p") or 0) < 0.5 and a is not None and a < c.weak_size and (pbq.get(i) or 0) <= 0.5)
     budget = round(c.keep * len(elig))
-    chosen = _spend(budget, [i for i in elig if not weak(i)], q, seq, pools, burst_of, blen, c)
+    cand = [i for i in elig if not weak(i)]
+    chosen = _spend(budget, cand, q, seq, pools, burst_of, blen, c, _sightings(cand, res, pools, q, seq, c, budget))
     picked = set(chosen)
     floor = set()
     for sp, ids in by_pool.items():                               # every confirmed species: at least its best photo

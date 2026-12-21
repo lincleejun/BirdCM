@@ -119,9 +119,23 @@ def test_species_floor_respects_the_weak_floor():
 
 def test_floor_photos_are_marked_for_the_summary():
     ps = [photo(10.0 * i, sp="Big x", sharp=3.0, aes=0.7) for i in range(40)] + [photo(9000.0, sp="Lone y", sharp=1.5, aes=0.5)]
-    o = run(ps, keep=10)
+    o = run(ps, keep=10, sight_gap=0)                                   # the species floor alone (no sighting floor)
     assert o[40]["stars"] > 0 and o[40]["q_parts"].get("floor") == 1
 
+
+def test_every_sighting_keeps_its_best_frame_within_the_budget():
+    # scan 31: a perched hawk's sequences end with nothing because the scan's flight shots (+ fly_boost) fill the budget
+    fly = [photo(0.5 * k + 10 * (k // 10), sp="Flyer x", sharp=2.5 + 0.1 * (k % 10), aes=0.7, fly=0.9) for k in range(200)]
+    perched = [photo(50000.0 + 60 * s + 0.5 * k, sp="Hawk x", sharp=2.0 + 0.1 * k, aes=0.45) for s in range(3) for k in range(10)]
+    ps = fly + perched + [photo(40000.0, sp="Hawk x", sharp=3.0, aes=0.7, fly=0.9)]
+    n = lambda o, a, b: sum(1 for x in o[a:b] if (x["stars"] or 0) > 0)              # noqa: E731
+    off = run(ps, keep=10, sight_gap=0)
+    assert n(off, 200, 230) == 0                                                          # before: 0 of the 3 sightings
+    o = run(ps, keep=10)
+    assert [n(o, 200 + 10 * s, 210 + 10 * s) for s in range(3)] == [1, 1, 1]
+    assert all((o[209 + 10 * s]["stars"] or 0) > 0 for s in range(3))                    # each one's best (sharpest) frame
+    assert n(o, 0, len(ps)) == round(0.10 * len(ps)) <= n(off, 0, len(ps))                # paid for inside the budget
+    assert n(run(ps, keep=10, sight_cap=0), 200, 230) == 0
 
 
 def test_either_will_do_only_for_frames_that_really_look_alike():
