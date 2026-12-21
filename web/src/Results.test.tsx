@@ -32,7 +32,8 @@ beforeEach(async () => {
     const method = init?.method ?? "GET";
     calls.push({ method, url, body: init?.body ? JSON.parse(init.body as string) : undefined });
     if (url === "/api/session") return json({ token: "t" });
-    if (url === "/api/models") return json({ engine: "ready", load_error: null });
+    if (url === "/api/models") return json({ engine: "ready", load_error: null,
+      optional_missing: [{ name: "clear.safetensors", role: "clear", released: false, effect: "没有“清楚的鸟”判断" }] });
     if (url === `/api/scans/${SID}`) return json(snapshot());
     if (url === `/api/scans/${SID}/related`) return json({ newer: null, previous: null, stale: false });
     if (url.startsWith("/api/species")) return json([]);
@@ -164,4 +165,9 @@ describe("compare", () => {
     await key("z", dlg);
     expect(dlg.querySelectorAll(".zoom.zoomed")).toHaveLength(0);
   });
+});
+
+it("says which optional model files are missing, with their effect (a downloaded release lacks four)", () => {
+  const strip = [...box.querySelectorAll(".warn-strip")].find((p) => p.textContent!.includes("清楚的鸟"));
+  expect(strip?.textContent).toContain("缺 1 个可选模型文件");
 });

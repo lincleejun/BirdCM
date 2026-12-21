@@ -176,7 +176,7 @@ def test_iucn_is_the_bundled_table_and_can_be_switched_off(monkeypatch):
     assert rarity.iucn("Nope nope") is None
     from birdcm import pipeline                                                 # no rarity table installed: still shown
     sp = {"level": "species", "label": {"sci": "Nipponia nippon"}}
-    assert pipeline.rarity_for(None, sp, {}) == {"tier": None, "label": "数据不足", "iucn": "EN", "region": None}
+    assert pipeline.rarity_for(None, sp, {}) == {"tier": None, "label": "不可用", "iucn": "EN", "region": None}
     assert set(rarity._iucn().values()) <= {"LC", "NT", "VU", "EN", "CR", "EW", "EX", "DD"}
     monkeypatch.setattr(rarity, "SHOW_IUCN", False)
     assert rarity.iucn("Nipponia nippon") is None

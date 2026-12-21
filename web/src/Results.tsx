@@ -228,7 +228,9 @@ export default function Results({ scanId, onBack, onOpen, catalogue, brand, nav 
   scanId: number; onBack: () => void; onOpen: (id: number) => void; catalogue: Country[]; brand: ReactNode; nav: ReactNode }) {
   const [changesOff, setChangesOff] = useState(() => { try { return localStorage.getItem(`birdcm.changesOff.${scanId}`) === "1"; } catch { return false; } });
   const [changesOpen, setChangesOpen] = useState(false);
-  const engine = useEngine()?.engine;
+  const engineState = useEngine();
+  const engine = engineState?.engine;
+  const lacking = engineState?.optional_missing ?? [];         // optional model files not here (a downloaded release lacks four)
   const [scan, setScan] = useState<Scan | null>(null);
   const [raw, setPhotos] = useState<PhotoRow[]>([]);
   // what the page shows: a burst's majority species replaces a frame's own (kept as species_own) when stars.py says so
@@ -564,6 +566,7 @@ export default function Results({ scanId, onBack, onOpen, catalogue, brand, nav 
         </div>
         {!complete && <progress className="bar-progress" value={finished} max={c.total || 1} aria-label={t("results.progress")} />}
       </header>
+      {lacking.length > 0 && <p className="warn-strip" role="status">{t("results.models_missing", { n: lacking.length })}{lacking.map((o) => <span key={o.name}><br />· {o.effect}</span>)}</p>}
       {scan.state === "failed" && <p className="warn-strip stale" role="alert">{t("results.scan_failed")}{scan.error ?? t("results.no_reason")}</p>}
       {rel.newer ? (
         <p className="warn-strip" role="status">
