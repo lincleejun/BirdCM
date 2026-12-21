@@ -147,13 +147,34 @@ workflow 文件进了 main 之后，GitHub → Actions → **release** → **Run
     "out/GuanYu-$V-arm64.dmg" "out/GuanYu-$V-arm64.dmg.sha256" "out/观羽-$V-arm64.dmg"   # 预发布版加 --prerelease
   ```
 
+## 模型文件的发布
+
+模型文件不在 BirdCM 的 Releases 里，而在 `models.toml` 里每个 `url` 指向的地方：`clear.safetensors` 在
+lincleejun/bioclip-bird-heads、`rarity-global-open.sqlite` 在 lincleejun/bioclip-bird，都是 tag **`v0.1.0`** 的 release
+（已有的塔、名字、检测器和眼/喙、飞行头在两个仓库的 `v0.1`）。规则：
+
+- **先上传，后发 BirdCM**：`models.toml` 里一个文件不再标 `released = false` 之前（更准确地说，在任何带这份 `models.toml`
+  的 BirdCM 版本打 tag 之前），它必须已经在那个网址上，否则用户下载时得到 404。
+- 许可文件和模型放在同一个 release 里：`clear.safetensors` 旁边放 `CLEAR-WEIGHTS-LICENSE.md`、`clear-training-photos.csv`；
+  `rarity-global-open.sqlite` 旁边放 `DATA-LICENSE.md`、`gbif-sources.csv`、`rarity-global-open.manifest.json`、`SHA256SUMS`
+  （都在 bioclip-bird 的 `release/` 目录）。
+- 打 tag 前逐个检查每个已发布条目的网址都返回 200：
+
+  ```sh
+  python3 -c 'import tomllib;[print(f["url"]) for f in tomllib.load(open("models.toml","rb"))["file"] if f.get("released",True)]' |
+    while read u; do printf '%s %s\n' "$(curl -sIL -o /dev/null -w '%{http_code}' "$u")" "$u"; done
+  ```
+
+  任何一行不是 200 就先别发版。
+
 ## 不发布什么，为什么
 
 - **暂不公证、没有 Developer ID 签名**：需要付费的 Apple Developer Program，主人还没有。dmg 只有 ad-hoc 签名，别的 Mac
   第一次打开会被 Gatekeeper 拦下，发布说明里写了怎么放行。流水线已经准备好，加上 secret 就会签名并公证，见上文「签名和公证」。
 - **没有 Intel 版**：`build.sh` 只构建 arm64（PyTorch 和打包的 Python 都是 arm64）。
-- **不打包模型**：模型约 0.8 GB，各有许可，首次使用时从 bioclip-bird / bioclip-bird-heads 的 Releases（和 BirdNET
-  地理模型的发布页）下载并校验 sha256；还没发布的几个文件（见 `models.toml` 里 `released = false`）用户暂时拿不到。
+- **不打包模型**：模型约 0.9 GB，各有许可，首次使用时从 bioclip-bird / bioclip-bird-heads 的 Releases（和 BirdNET
+  地理模型的发布页）下载并校验 sha256；还没发布的三个文件（`aesthetic.safetensors` 和两张未经许可筛选的稀有度表，
+  `models.toml` 里 `released = false`）用户拿不到。
 - **iOS 版只发未签名 ipa，CI 不构建**：没有付费开发者账号，免费签名的安装包不能分享给别人安装，所以上传的是未签名 ipa（见上文「iOS 安装包」），用户用 AltStore / Sideloadly 以自己的 Apple ID 签名后安装。
 - **作者自己的照片**（`docs/prototype/img/`、`web/public/hero.jpg`）不在仓库里，CI 构建的 app 首页没有示例照片，
   只显示文字标志。
