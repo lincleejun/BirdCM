@@ -12,23 +12,23 @@
 | 价格 | 免费 | App Store：「Free」 | 「Free and open source」 | 「Free」 | 「Free」（内购未查） |
 | 平台 | Mac（Apple Silicon，macOS 15+）；iPhone 单张识别 | 网站：Mac（Apple Silicon，macOS 14+）和 Windows 10/11；App Store 版 macOS 15.1+ | Windows、macOS；Linux 从源码 | iPhone（iOS 18+）；Android 未核实 | iPhone / iPad（iOS 18+） |
 | 在哪算 | 本机；只有地图、地名、维基、更新检查（默认关）联网 | App Store 隐私标签「Data Not Collected」；网站没写是否本地 | 「Runs locally. Photos never leave your machine.」，另有可选的「Cloud Compute」和上传整次外拍的 Perch | 「models that run on mobile devices」 | 「Identification runs on your device.」 |
-| 开源 | 是（代码 MIT，部分模型仅限非商业） | 未核实（只在搜索摘要里见到 AGPL） | 是 | 否 | 否 |
+| 开源 | 是（代码 MIT，部分模型仅限非商业） | 未核实（只在搜索摘要里见到 AGPL） | 是 | 未核实 | 未核实 |
 | 安装 | dmg **未公证**，首次打开要手动放行；iPhone 版未签名，要自己签 | App Store 一键装 | 网站下载（是否公证未核实） | App Store | App Store |
-| 相机 / 格式 | **Sony ARW、DNG、JPG**；Canon / Nikon 在做 | 未核实 | 未核实 | 照片（手机相册） | 照片（手机相册） |
-| 认种 | 11,172 种（AviList 2026），按地点和月份修正；只到属时会说 | 「10,000+ species with 97%+ accuracy」（他们自己的说法，口径不明） | 「identifies the species」；是否按地点季节未写 | 「over 6,900 species」，用地点和日期 | 用地点帮助认种 |
+| 相机 / 格式 | **Sony ARW、DNG、JPG**；Canon / Nikon 在做 | 未核实 | 未核实 | 未核实 | 未核实 |
+| 认种 | 11,172 种（AviList 2026），按地点和月份修正；只到属时会说 | 「10,000+ species with 97%+ accuracy」（他们自己的说法，口径不明）；按地区的 eBird 鸟种列表 | 「identifies the species」；是否按地点季节未写 | 「over 6,900 species」，用地点和日期 | 用地点帮助认种 |
 | 眼睛 / 清晰度 | 眼、嘴可见；头部清晰度；飞行 | 「SuperEyes bird eye localization」；飞版；读相机对焦点 | 「sharpest to blurriest」排序；眼睛未写 | 无 | 清晰度、头被挡、枝条挡住、眼神光 |
 | 打星 / 连拍 | 0–3 星初筛，连拍分组，手动改 | 1–3 星，连拍分组 | 按场景分组并排序 | 无 | Pick / Flag / Reject |
-| 鸟种清单、日历、地图 | 有 | 公开页没看到 | 公开页没看到 | 有（Merlin 的清单） | 「lifers」 |
+| 鸟种清单、日历、地图 | 有 | 公开页没看到 | 公开页没看到 | 未核实 | 「lifers」 |
 | eBird | 导出 eBird Record Format 文件 | 按地区的 eBird 鸟种列表（用于认种，不是导出） | 公开页没看到 | 同属 Cornell，导出未核实 | 未核实 |
 | Lightroom | 写 XMP 边车（星级、鸟名关键字），可撤回（v0.1.0） | 写 EXIF / IPTC、「inside RAW files」；Lightroom 插件未核实 | 「written to your photo editor」 | 无 | 无 |
 | 稀有度 | IUCN；**当地稀有度表未发布**（Mac 公开版没有） | 「Global Rarity Index」（GBIF） | 未写 | 无 | 未写 |
-| 中文 | 中文界面，11,113 种有中文名（`NOTICE.md` 第 21 行） | 中文为主 | 未核实 | 未核实 | 未核实 |
+| 中文 | 中文界面，11,113 种有中文名（`NOTICE.md` 第 21 行） | 未核实（中文名「慧眼选鸟」，中文视频教程） | 未核实 | 未核实 | 未核实 |
 
 ## 2. 通用选片工具（不认鸟，但用户多）
 
 | | 价格（原文） | 平台 | 在哪算（原文） | 鸟专用 | 他们怎么说自己 | 来源 |
 |---|---|---|---|---|---|---|
-| Photo Mechanic | 「$14.99 … every month」「$149.00 … every year」，买断「$299.00」 | macOS、Windows | 没读到 | 否，快速看图打星 | 「the workflow tool used by professionals worldwide to hit their crucial deadlines」 | [camerabits.com](https://home.camerabits.com/get-photomechanic) |
+| Photo Mechanic | 「$14.99 … every month」「$149.00 … every year」，买断「$299.00」 | macOS、Windows | 没读到 | 否；功能描述未读 | 「the workflow tool used by professionals worldwide to hit their crucial deadlines」 | [camerabits.com](https://home.camerabits.com/get-photomechanic) |
 | FastRawViewer | 「FastRawViewer V2 $23.99」 | macOS 10.13+、Windows | 本机 | 否，峰值对焦，不用 AI | 「The Only Real WYSIWYG Raw Viewer」 | [fastrawviewer.com](https://www.fastrawviewer.com) |
 | Narrative Select | 「Lite $10/mo」（年付）到「Ultra $60/mo」 | macOS、Windows | 「Your photos stay on your computer」；训练 AI 预设会「uploads your edited images」 | 否，人脸和眼睛 | 「Fast culling for high-volume photographers」 | [narrative.so/select](https://narrative.so/select) |
 | Aftershoot | 「Starts at $10/month」（年付） | macOS、Windows | 「100% offline. Images never leave your machine.」，导入时可「opt out」 | 否，人的闭眼和模糊 | 「AI Photo Culling Software that Learns Your Eye」 | [aftershoot.com](https://aftershoot.com/selects) |
@@ -43,9 +43,9 @@
 
 - **比通用选片工具**：它们都是给人像、婚礼、活动做的，看的是人的眼睛和闭眼。观羽看鸟的眼和嘴、是不是飞版，并且给每张照片认出鸟种。
   通用工具多数按月收费（$10–60/月）；观羽免费。
-- **按地点和季节认种**：用 BirdNET 地理模型按拍摄地点和月份重排候选（`docs/prd-desktop.md` 第 3 节第 5 步）。Merlin 也这样做，但它不选片；Kestrel 的公开页没写。
+- **按地点和月份认种**：用 BirdNET 地理模型按拍摄地点和月份重排候选（`docs/prd-desktop.md` 第 3 节第 5 步）。按地点不独特：慧眼选鸟有按地区的 eBird 鸟种列表，Merlin 用地点和日期但不选片；按月份在选片工具的公开页里没见到。
 - **记录这一层**：鸟种清单、日历、地图和 eBird 导入文件。在读过的公开页里，没有别的选片工具写了 eBird 导出。
-- **全在本机，可以查**：代码公开，联网的几处都列在 README、都能关（FilterPixel 明说上传预览；Kestrel 有可选的云端）。
+- **全在本机，可以查**：代码公开，联网的几处都列在 README，除了第一次下载模型都能关（FilterPixel 明说上传预览；Kestrel 有可选的云端）。
 - **中英双语鸟名**：中文名覆盖 11,113 / 11,172 种。
 
 ## 4. 观羽输在哪里（营销不能躲开这些）

@@ -16,7 +16,7 @@
 - 中文：观羽是一个在旧金山南湾拍鸟的人给自己写的选片工具，免费、开源。一次外拍回来一两千张 RAW，它在本机给每张找鸟、认种（全球 11,172 种，按拍摄地点和月份修正），
   看眼睛和嘴清不清楚、是不是飞版，把连拍分组，先给 0–3 星作初筛；再记下你拍过哪些鸟，导出 eBird 文件，把星级和鸟名写进 Lightroom。
   它现在只认索尼 ARW、DNG 和 JPG，只在 M 系列芯片的 Mac 上跑，还没有苹果公证；连拍里最后留哪一张，仍然要你自己挑。
-- English: GuanYu is a free, open-source culling tool written by a bird photographer in the South Bay for his own shoots. Point it at a folder of 1,500–2,000 frames and,
+- English: GuanYu is a free, open-source culling tool written by a bird photographer in the South Bay for their own shoots. Point it at a folder of 1,500–2,000 frames and,
   on your Mac, it finds the bird in each, names the species (11,172 species, reweighted by where and in which month you shot), checks eye and beak sharpness and whether the bird is in flight,
   groups bursts and gives 0–3 stars as a first pass. It keeps a life list, writes eBird import files, and puts stars and species keywords into Lightroom through XMP sidecars.
   Today it reads Sony ARW, DNG and JPG only, runs only on Apple Silicon, is not notarized, and still leaves the final pick within a burst to you.
@@ -24,7 +24,7 @@
 ### 为什么这样定位
 
 - 对手里已经有**免费的、鸟专用的**：慧眼选鸟（Mac App Store 免费，也有 Windows）和 Project Kestrel（免费开源、本地，Windows 和 macOS），见 `comparison.md`。
-  所以不能用「免费」或「第一个」做卖点，只能用别人公开页上没有的组合：**本地 + 按地点季节认种 + 鸟种清单 / eBird + 双语鸟名**。
+  所以不能用「免费」或「第一个」做卖点，只能用组合：**本地 + 按地点和月份认种 + 鸟种清单 / eBird 导出 + 双语鸟名**。单看「按地点」不独特（慧眼选鸟有按地区的 eBird 鸟种列表），在读过的公开页里，只有「按月份」和「eBird 导出文件」别人没写。
 - 观羽在「挑出最好的那一张」上没有优势（`docs/stars.md` 第 235–237 行），所以定位放在「找鸟、认种、整理、记录」，星级只说是初筛。
 - 现有宣传片结尾的「挑出值得细看的那一张」（`docs/promo/promo.html` 第 62 行）有过度承诺的意思，建议改成「找鸟 · 认种 · 整理」。
 
@@ -149,7 +149,7 @@ gh api repos/lincleejun/BirdCM/traffic/popular/referrers
 | 当地稀有度（Mac） | 否 | 否（表未发布） | `docs/eval.md` 第 11–13 行 |
 | 认种第一名 89.10% 严格 / 91.40% 规范，前五 94.65% / 97.04%（发布版，照片坐标） | | | `docs/eval.md` 第 29、31 行 |
 | 兽类被当成鸟：发布版 24.57%，完整版 5.14% | | | `docs/eval.md` 第 37 行 |
-| 4.29 张/秒，1,947 张约 7.6 分钟，峰值约 4.5 GB（M4 Max 64 GB，Sony 33 MP ARW） | | | `docs/perf.md` 第 5–6、37、40 行 |
+| 4.29 张/秒（300 张实测），按此推算 1,947 张约 7.6 分钟（整批没计时），峰值约 4.5 GB（M4 Max 64 GB，Sony 33 MP ARW）；旧流水线整批实测 1,500 张 282.5 秒（第 56 行） | | | `docs/perf.md` 第 5–6、37、40、56 行 |
 | 首次下载模型约 0.8 GB | | | README 第 36 行 |
 | 连拍里挑哪一张接近随机 | | | `docs/stars.md` 第 237 行 |
 | 没有盲测集 | | | `docs/eval.md` 第 106 行 |

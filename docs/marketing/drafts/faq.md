@@ -9,18 +9,18 @@
 
 **真的离线吗？**
 识别、打星、分组都在你的 Mac 上算，照片、路径和你输入的文字从不上传（README「联网」一节）。
-有几处会联网，都能关：第一次使用时下载约 0.8 GB 模型（从 GitHub Releases，逐个做 sha256 校验）；打开地图时加载 OpenStreetMap 图块；
+第一次使用时必须下载一次约 0.8 GB 模型（从 GitHub Releases，逐个做 sha256 校验）。另外几处会联网，都能关：打开地图时加载 OpenStreetMap 图块；
 显示地名时向 Nominatim 发送取整到约 1 km 的坐标；物种页的维基百科简介只发送条目名；检查更新默认关闭。
 模型下好以后，断网也能扫描和认种。
 
 **支持哪些相机？**
-现在是 Sony ARW、DNG 和 JPG。Canon（CR3/CR2）和 Nikon（NEF）的 RAW 正在做，还没有发布。
+现在是 Sony ARW、DNG 和 JPG。Canon 和 Nikon 的 RAW 正在做，还没有发布。
 如果你用 Canon 或 Nikon，愿意给几张样片（一组连拍就够），请开一个 issue。
 在 Lightroom 里转出的 DNG 可以用，但比 ARW 慢（DNG 没有内嵌大图时要去马赛克，`docs/perf.md` 第 38 行：3.22 张/秒）。
 
 **我的 Mac 能用吗？**
 需要 Apple Silicon（M 系列）和 macOS 15 或更高。Intel Mac 和 Windows 不支持。
-速度只在 M4 Max（64 GB）上量过：Sony 3300 万像素 ARW 每秒约 4.3 张，1,947 张约 7.6 分钟，峰值内存约 4.5 GB（`docs/perf.md` 第 37、40 行）。
+速度只在 M4 Max（64 GB）上量过：Sony 3300 万像素 ARW 300 张实测每秒 4.29 张，按这个速度 1,947 张约 7.6 分钟（整批没单独计时），峰值内存约 4.5 GB（`docs/perf.md` 第 37、40 行）。
 更小的 Mac 和 6000 万像素的文件还没有量过。
 
 **为什么 macOS 不让我打开？**
@@ -38,7 +38,7 @@
 「按鸟种复制」只复制、不移动，目标里已有的文件不覆盖。
 
 **认种准吗？**
-在 1,046 张带坐标的 iNaturalist 鸟类照片上，发布版第一名对 89.1%（把清单里一个拼写变体算对后 91.4%），前五名 97.0%（`docs/eval.md` 第 29、31 行）。
+在 1,046 张带坐标的 iNaturalist 鸟类照片上，发布版第一名对 89.1%（把清单里一个拼写变体算对后 91.4%），前五名 94.7%（同样算上那个变体是 97.0%）（`docs/eval.md` 第 29、31 行）。
 这批照片也被用来定过阈值，没有另外的盲测集（`docs/eval.md` 第 106 行），所以真实照片上的数字可能更低。
 很远、很小的鸟会认错近似种，比如远处的加州凤头燕鸥被认成皇家燕鸥（`docs/eval.md` 第 80–94 行）。可以手动改。
 
@@ -70,18 +70,18 @@
 
 **Is it really offline?**
 Detection, species ID, star rating and burst grouping run on your Mac. Photos, paths and anything you type are never uploaded (README, "联网" section).
-A few things use the network, and each can be turned off: a one-time model download of about 0.8 GB from GitHub Releases (sha256-checked);
+First use needs a one-time model download of about 0.8 GB from GitHub Releases (sha256-checked). A few other things use the network, and each can be turned off:
 OpenStreetMap tiles when you open the map; place names from Nominatim, sent coordinates rounded to about 1 km; Wikipedia summaries on a species page (sends only the article title);
 an update check that is off by default. After the models are downloaded, scanning and identification work with no network.
 
 **Which cameras?**
-Sony ARW, DNG and JPG today. Canon (CR3/CR2) and Nikon (NEF) RAW is being worked on and is not released.
+Sony ARW, DNG and JPG today. Canon and Nikon RAW is being worked on and is not released.
 If you shoot Canon or Nikon and can share a few sample frames (one burst is enough), please open an issue.
 DNGs exported from Lightroom work but are slower (no large embedded preview, so they are demosaiced: 3.22 photos/s, `docs/perf.md` line 38).
 
 **Will it run on my Mac?**
 Apple Silicon (M-series) and macOS 15 or later. No Intel Macs, no Windows.
-Speed has only been measured on an M4 Max with 64 GB: about 4.3 photos/s on 33 MP Sony ARW, 1,947 photos in about 7.6 minutes, peak memory about 4.5 GB (`docs/perf.md` lines 37, 40).
+Speed has only been measured on an M4 Max with 64 GB: 4.29 photos/s on a 300-frame run with 33 MP Sony ARW, so about 7.6 minutes for 1,947 photos at that rate (the whole batch was not timed), peak memory about 4.5 GB (`docs/perf.md` lines 37, 40).
 Smaller Macs and 60 MP files have not been measured.
 
 **Why does macOS block it?**
@@ -99,7 +99,7 @@ No. Scanning only reads. From v0.1.0, only if you click "Write XMP sidecars" in 
 "Copy by species" copies, never moves, and never overwrites a file already in the destination.
 
 **How accurate is the species ID?**
-On 1,046 iNaturalist bird photos with their coordinates, the public build's first guess is right 89.1% of the time (91.4% after counting one spelling variant in the list as correct), and the right species is in the top five 97.0% of the time (`docs/eval.md` lines 29, 31).
+On 1,046 iNaturalist bird photos with their coordinates, the public build's first guess is right 89.1% of the time (91.4% after counting one spelling variant in the list as correct), and the right species is in the top five 94.7% of the time (97.0% with that variant) (`docs/eval.md` lines 29, 31).
 Those photos were also used to set thresholds and there is no separate blind test (`docs/eval.md` line 106), so expect lower on your own photos.
 Distant, small birds get confused with look-alikes; distant Elegant Terns read as Royal Terns, for example (`docs/eval.md` lines 80–94). You can correct a species by hand.
 
@@ -123,4 +123,4 @@ See `docs/marketing/comparison.md`. In short: GuanYu is bird-specific, names the
 It supports few cameras today, is not notarized, and does not pick the best frame better than other tools.
 
 **Who makes it?**
-One bird photographer in the South Bay (San Francisco Bay Area), for his own shoots. No company, no paid plan. Please use GitHub issues for bugs and ideas.
+One bird photographer in the South Bay (San Francisco Bay Area), for their own shoots. No company, no paid plan. Please use GitHub issues for bugs and ideas.

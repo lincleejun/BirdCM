@@ -21,9 +21,9 @@
 >
 > What it does: finds the bird (OWLv2, int8), names it with the BioCLIP 2.5 image tower against 11,172 AviList species, reweights the candidates with the BirdNET+ geo model for where and in which month you shot, and runs two small heads on a BioCLIP layer for eye/beak visibility and flight. It groups bursts (≤ 2 s apart), gives 0–3 stars as a first pass, and keeps a life list, calendar and map. Exports: an eBird Record Format file, CSV/JSON, and XMP sidecars for Lightroom (stars and species keywords, written only after you confirm, undoable). The engine is Python on MPS; the UI is a local web page on 127.0.0.1 opened by a small menu-bar app.
 >
-> Numbers I measured (all in the repo):
-> - Species, first guess: 89.1% on 1,046 iNaturalist photos with their GPS; 91.4% if you count one spelling variant in the answer key as right; right species in the top five 97.0% (docs/eval.md). Those photos were also used to set thresholds, so there is no blind test yet.
-> - Speed: 4.29 photos/s on an M4 Max (64 GB) with 33 MP Sony ARW, about 7.6 minutes for 1,947 photos (docs/perf.md). I haven't measured smaller Macs or 60 MP files.
+> Numbers I measured (all in the repo, with how they were measured):
+> - Species, first guess: 89.1% on 1,046 iNaturalist photos with their GPS; 91.4% if you count one spelling variant in the answer key as right; right species in the top five 94.7% (97.0% with that variant) (docs/eval.md). Those photos were also used to set thresholds, so there is no blind test yet.
+> - Speed: 4.29 photos/s on a 300-frame run, M4 Max (64 GB), 33 MP Sony ARW; at that rate 1,947 photos take about 7.6 minutes (docs/perf.md). I haven't measured smaller Macs or 60 MP files.
 >
 > What it doesn't do well, or at all:
 > - The stars. Against what I actually kept from two of my own shoots, picking the frame within a burst is still close to random. It's good at "no bird / blurred / which bursts matter", not at "this exact frame". Keys 0–3 fix it.
@@ -32,7 +32,7 @@
 > - Four model/data files aren't published yet while I sort out their licences. Without them the public build has no local rarity, and on 525 mammal photos it keeps 24.6% as birds (5.1% with the full set).
 > - Code is MIT, but the eye/beak and flight heads are non-commercial (trained on CUB-200 and CC BY-NC photos), so it's not "free for any use".
 >
-> Network: a one-time ~0.8 GB model download from GitHub Releases (sha256-checked), map tiles when you open the map, place names with coordinates rounded to ~1 km, Wikipedia text on species pages. Each can be turned off; an update check exists and is off by default. Photos and paths are never sent.
+> Network: a one-time ~0.8 GB model download from GitHub Releases (sha256-checked), map tiles when you open the map, place names with coordinates rounded to ~1 km, Wikipedia text on species pages. The model download is required once; the rest can be turned off; an update check exists and is off by default. Photos and paths are never sent.
 >
 > There's also an iPhone app for identifying one photo offline, as an unsigned ipa you'd sideload.
 >

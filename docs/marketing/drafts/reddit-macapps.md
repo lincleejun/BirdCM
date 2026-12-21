@@ -18,9 +18,9 @@
 >
 > **What it is**: a Mac app for bird photographers. You point it at a folder of RAW files from a shoot and, on your Mac, it finds the bird in each frame, names the species (11,172 species, reweighted by where and in which month you shot), checks eye and beak sharpness and whether the bird is in flight, groups bursts and gives 0–3 stars as a first pass. It keeps a life list, calendar and map, and exports eBird import files, CSV, and XMP sidecars for Lightroom.
 >
-> **How it runs**: a menu-bar app starts a local engine and opens the UI in your browser at 127.0.0.1. Photos and paths are never uploaded. The network is used for a one-time ~0.8 GB model download, map tiles, place names (coordinates rounded to ~1 km) and Wikipedia text on species pages; each can be turned off, and the update check is off by default.
+> **How it runs**: a menu-bar app starts a local engine and opens the UI in your browser at 127.0.0.1. Photos and paths are never uploaded. The network is used for a one-time ~0.8 GB model download, map tiles, place names (coordinates rounded to ~1 km) and Wikipedia text on species pages. The model download is required once; the rest can be turned off, and the update check is off by default.
 >
-> **Speed** (my measurement, M4 Max 64 GB, 33 MP Sony ARW): 4.29 photos/s, about 7.6 minutes for 1,947 photos. Not measured on smaller Macs yet; peak memory was about 4.5 GB.
+> **Speed** (my measurement, M4 Max 64 GB, 33 MP Sony ARW): 4.29 photos/s on a 300-frame run, so about 7.6 minutes for 1,947 photos at that rate. Not measured on smaller Macs yet; peak memory was about 4.5 GB.
 >
 > **Requirements and limits**
 > - Apple Silicon, macOS 15 or later
