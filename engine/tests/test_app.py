@@ -585,16 +585,16 @@ def test_folder_macos_refuses_is_a_clear_message(env):
 def test_no_supported_photos_no_scan_and_skipped_types_reported(env):
     c, _, tmp = env
     h = {**OK, "x-birdcm-token": "tok", "accept-language": "en"}
-    d = tmp / "canon"
+    d = tmp / "sigma"
     d.mkdir()
-    for n in ("a.CR3", "b.cr3", "c.mov", "a.xmp", ".hidden.cr3", "README"):
+    for n in ("a.X3F", "b.x3f", "c.mov", "a.xmp", ".hidden.x3f", "README"):
         (d / n).write_bytes(b"x")
     r = c.post("/api/scans", json={"folder": str(d)}, headers=h)
-    assert r.status_code == 400 and "no photos" in r.json()["detail"] and "2 CR3" in r.json()["detail"] and "1 without extension" in r.json()["detail"]
+    assert r.status_code == 400 and "no photos" in r.json()["detail"] and "2 X3F" in r.json()["detail"] and "1 without extension" in r.json()["detail"]
     assert "XMP" not in r.json()["detail"] and c.get("/api/scans", headers=OK).json() == []      # nothing created
     (d / "d.jpg").write_bytes(b"x")
     r = c.post("/api/scans", json={"folder": str(d)}, headers=h).json()
-    assert r["photos"] == 1 and r["skipped"] == {".cr3": 2, ".mov": 1, "(none)": 1} and "2 CR3, 1 MOV" in r["skipped_note"]
+    assert r["photos"] == 1 and r["skipped"] == {".x3f": 2, ".mov": 1, "(none)": 1} and "2 X3F, 1 MOV" in r["skipped_note"]
     d2 = tmp / "clean"
     d2.mkdir()
     (d2 / "x.jpg").write_bytes(b"x")
