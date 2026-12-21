@@ -236,6 +236,21 @@ def focus_class(res: dict) -> str | None:
     return "bird" if inside else "outside"
 
 
+EYE_MARGIN = 0.1     # the subject's box grown by this share of its size each way: where its eye may be
+
+
+def eye_off_bird(res: dict) -> bool:
+    """The eye point lies outside the subject's box (grown by EYE_MARGIN): the parts head put it on something else, seen
+    on tiny birds whose crop is mostly ground (a Burrowing Owl at 0.2 % of the frame: eye_p 0.92 on the burrow). Its
+    eye_p, the head sharpness measured there and "focus on the head" are then not the bird's."""
+    e, s = res.get("eye"), res.get("subject")
+    if not e or s is None:
+        return False
+    x0, y0, x1, y1 = res["boxes"][s]["box"]
+    mx, my = EYE_MARGIN * (x1 - x0), EYE_MARGIN * (y1 - y0)
+    return not (x0 - mx <= e[0] <= x1 + mx and y0 - my <= e[1] <= y1 + my)
+
+
 def exposure(res: dict, c: "Config") -> list | None:
     """A code for "高光溢出" / "暗部死黑" (i18n) when the subject's clipped share is over its limit; None otherwise and for
     a result without the measurement (scanned before PIPELINE_VERSION 10): no malus."""
@@ -596,6 +611,10 @@ def _select(rows: list[dict], res: dict, fixes: dict, bursts: dict, c: "Config",
             elig.append(i)
     if not elig:
         return
+    res = dict(res)
+    for i in elig:                                                 # an eye off the bird is no eye: not visible, no head
+        if eye_off_bird(res[i]):                                   # sharpness (neutral in Q), no focus on the head
+            res[i] = {**res[i], "eye_p": 0.0, "eye_visible": False, "sharpness": None}
 
     def sp_of(i: int) -> dict | None:
         return fixes.get(i) or res[i].get("species")

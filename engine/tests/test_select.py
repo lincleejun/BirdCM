@@ -148,3 +148,20 @@ def test_each_strategy_reads_its_own_aesthetic_weight():
     q = lambda **cfg: [x["q"] for x in run(ps, **cfg)]                    # noqa: E731
     assert q(w_aes=0.9) == q() != q(w_aes_select=0.9)
     assert q(strategy="quota", w_aes_select=0.9) == q(strategy="quota") != q(strategy="quota", w_aes=0.9)
+
+
+def test_an_eye_off_the_bird_is_no_eye():
+    # a tiny bird whose eye point landed on the ground beside it: the "head sharpness" measured there must not beat the
+    # frames whose eye is on the bird (scan 31, Burrowing Owl DSC05949: eye_p 0.92, sharpness 9 against 4-5)
+    ps = [photo(0.3 * k, sharp=4.0 + 0.1 * k, area=0.002, beak=[0.43, 0.42]) for k in range(6)]
+    for p in ps:
+        p["eye"] = [0.42, 0.42]                                          # on the bird (box [0.4, 0.4, 0.445, 0.445])
+    ps[0]["sharpness"] = 9.0
+    ps[0]["eye"] = [0.38, 0.5]                                           # left of the box [0.4, 0.445]
+    ps += [photo(100.0 + 60 * j, sp=f"R{j} x", sharp=2.5) for j in range(14)]
+    o = run(ps)
+    assert o[0]["q_parts"]["eye"] == 0 and o[0]["q_parts"]["sharp_burst"] is None
+    assert o[0]["q"] < sorted(x["q"] for x in o[1:6])[2] and o[0]["burst_rank"] > 1
+    assert o[1]["q_parts"]["eye"] == 0.9
+    ps[0]["eye"] = [0.42, 0.42]                                          # on the bird: it wins its burst as before
+    assert run(ps)[0]["q"] > max(x["q"] for x in run(ps)[1:6])
