@@ -204,6 +204,15 @@ class Rarity:
             return {**out, "label": "未知"}
         if not month:
             return {**out, "label": "时间未知"}
+        source, coverage = self._source(region, month)
+        if source is None:
+            return {**out, "coverage": coverage} if self.is_global else out
+        hit = self._rows("SELECT tier FROM counts WHERE region_id = ? AND month = ? AND species_id = ?", (source, month, sp[0]))
+        t = hit[0][0] if hit else 0
+        return {**out, "tier": t, "label": TIER_ZH[t], "coverage": coverage, "note": COUNTRY_NOTE if coverage == "country" else None}
+
+    def _source(self, region: str, month: int) -> tuple[int | None, str | None]:
+        """(the region id whose tiers a region-month reads, coverage); source None: no tiers there (数据不足)."""
         if self.is_global:
             m = self._rows("SELECT m.source_id, m.coverage FROM months m JOIN regions r ON r.id = m.region_id "
                            "WHERE r.code = ? AND m.month = ?", (region, month))
@@ -213,21 +222,29 @@ class Rarity:
                                "WHERE r.code = ? AND m.month = ?", (region[:2], month))
                 coverage = "country" if m and m[0][0] is not None else (m[0][1] if m else None)
             if not m or m[0][0] is None:                       # NULL source: not enough records, never "no record"
-                return {**out, "coverage": coverage or "数据不足"}
-            source = m[0][0]
-        else:
-            info = iso_info(region)
-            old = (self.division.get((region[:2], info["en"])) if info and "-" in region else None) or self.country.get(region[:2])
-            if old is None:                                    # outside US / CA / CN: the older table has nothing
-                return out
-            m = self._rows("SELECT m.source_id, m.region_id FROM months m JOIN regions r ON r.id = m.region_id "
-                           "WHERE r.code = ? AND m.month = ?", (old, month))
-            if not m or m[0][0] is None:
-                return out
-            source, coverage = m[0][0], ("tiered" if m[0][0] == m[0][1] else "country")
-        hit = self._rows("SELECT tier FROM counts WHERE region_id = ? AND month = ? AND species_id = ?", (source, month, sp[0]))
-        t = hit[0][0] if hit else 0
-        return {**out, "tier": t, "label": TIER_ZH[t], "coverage": coverage, "note": COUNTRY_NOTE if coverage == "country" else None}
+                return None, coverage or "数据不足"
+            return m[0][0], coverage
+        info = iso_info(region)
+        old = (self.division.get((region[:2], info["en"])) if info and "-" in region else None) or self.country.get(region[:2])
+        if old is None:                                        # outside US / CA / CN: the older table has nothing
+            return None, None
+        m = self._rows("SELECT m.source_id, m.region_id FROM months m JOIN regions r ON r.id = m.region_id "
+                       "WHERE r.code = ? AND m.month = ?", (old, month))
+        if not m or m[0][0] is None:
+            return None, None
+        return m[0][0], ("tiered" if m[0][0] == m[0][1] else "country")
+
+    @lru_cache(maxsize=64)  # noqa: B019 - one table per process; a scan is mostly one place and month
+    def month_tiers(self, region: str | None, month: int | None) -> dict[str, int] | None:
+        """sci -> tier (a species in the table but not listed: 0 无记录) for one region-month; None: no tiers there."""
+        if not region or not month:
+            return None
+        source, _ = self._source(region, month)
+        if source is None:
+            return None
+        hit = dict(self._rows("SELECT s.scientific, c.tier FROM counts c JOIN species s ON s.id = c.species_id "
+                              "WHERE c.region_id = ? AND c.month = ?", (source, month)))
+        return {s: hit.get(s, 0) for (s,) in self._rows("SELECT scientific FROM species", ())}
 
     def names(self, code: str) -> tuple[str, str] | None:
         """(English, Chinese) name of a region code in this table."""

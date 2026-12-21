@@ -14,6 +14,7 @@ import multiprocessing as mp
 import os
 import time
 from collections import deque
+from functools import lru_cache
 from itertools import islice
 from collections.abc import Callable, Iterator
 from concurrent.futures import FIRST_COMPLETED, Future, ProcessPoolExecutor, ThreadPoolExecutor, wait
@@ -32,7 +33,7 @@ from birdcm import i18n
 from birdcm.i18n import MSG
 
 SMALL_BOX = 128                 # a subject box shorter than this (2048-frame px) is cropped from the decode resolution
-PIPELINE_VERSION = 10           # bump when any step's output changes: old results stop being reused
+PIPELINE_VERSION = 11           # bump when any step's output changes: old results stop being reused
 SETTINGS = {"frame": decode.FRAME, "embedded_min": decode.EMBEDDED_MIN, "min_crop": geometry.MIN_CROP,
             "context": geometry.CONTEXT, "af_near": geometry.AF_NEAR, "max_boxes": 5}
 DECODE_TIMEOUT = 120.0          # seconds one decode may run before its pool is killed and the file isolated
@@ -65,7 +66,8 @@ def fingerprint(region, model_digest: str | None = None, data: str | None = None
     cfg["geo_grid"] = geo.GRID
     cfg["geo_floor"] = geo.FLOOR
     from birdcm import confirm
-    cfg["confirm"] = [confirm.EPS, confirm.TAU, confirm.LOOK_P, confirm.LOOK_RATIO, geo.NEAR, geo.WEEKS, geo.UNKNOWN_PRIOR, geo.NEAR_EDGE]
+    cfg["confirm"] = [confirm.EPS, confirm.TAU, confirm.LOOK_P, confirm.LOOK_RATIO, geo.NEAR, geo.WEEKS, geo.UNKNOWN_PRIOR, geo.NEAR_EDGE,
+                      geo.DAUGHTER_TIER]
     s = json.dumps([model_digest or models.digest(), data, PIPELINE_VERSION, cfg, geo.fingerprint_key(region, old_key)], sort_keys=True)
     return hashlib.sha256(s.encode()).hexdigest()[:16]
 
@@ -384,12 +386,32 @@ class Engine:
         label = geo.location_label(region) if src == "region" else None
         wide, typical = self.geo.spread(lat, lon, exif.get("taken_at"), src, label)
         um = getattr(self.geo, "unmapped", None)
+        gone = self._absent(lat, lon, label, exif.get("taken_at"))
+        if gone is not None and gone.any():                 # a split / unmapped species the table says is not here
+            wide, typical, um = np.where(gone, 0.0, wide), np.where(gone, 0.0, typical), um & ~gone
         post, wide_k, typ_k = wide, wide, typical
         if um is not None and um.any():                    # unknown prior: neutral-ish in the posterior, NaN for the rule
             post = np.where(um, geo.UNKNOWN_PRIOR, wide)
             wide_k, typ_k = np.where(um, np.nan, wide), np.where(um, np.nan, typical)
         return {"lat": round(lat, 5), "lon": round(lon, 5), "source": src, "week": geo.week_of(exif.get("taken_at")),
                 "p_geo": post, "wide": wide_k, "typical": typ_k}
+
+    def _absent(self, lat: float, lon: float, label: str | None, taken_at: str | None) -> np.ndarray | None:
+        """Rows with a borrowed prior (geo.Geo.borrowed) that the rarity table lists below geo.DAUGHTER_TIER at the
+        place this month; None without a table, a date, or tiers there. The geo model cannot tell split species apart."""
+        table, borrowed = getattr(self, "rarity", None), getattr(self.geo, "borrowed", None)
+        month = int(taken_at[5:7]) if taken_at and len(taken_at) >= 7 and taken_at[5:7].isdigit() else None
+        if table is None or borrowed is None or not month:
+            return None
+        return self._low(table.resolve(lat, lon, label), month)
+
+    @lru_cache(maxsize=64)  # noqa: B019 - one engine per process; a scan is mostly one place and month
+    def _low(self, region: str | None, month: int) -> np.ndarray | None:
+        tiers = self.rarity.month_tiers(region, month)
+        if tiers is None:
+            return None
+        sci = self.tower.sci
+        return np.array([b and sci[i] in tiers and tiers[sci[i]] < geo.DAUGHTER_TIER for i, b in enumerate(self.geo.borrowed)])
 
     def _sync(self) -> None:
         import torch

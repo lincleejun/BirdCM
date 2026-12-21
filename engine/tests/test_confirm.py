@@ -116,3 +116,24 @@ def test_a_congener_the_place_expects_more_is_named_for_checking():
     assert lk["level"] == "species" and lk["closer"]["sci"] == "Thalasseus elegans"
     lk = confirm.decide(look(["Thalasseus maximus", "Thalasseus elegans"], [0.97, 0.03]), np.array([0.49, 0.35]), np.array([0.3, 0.3]))
     assert "closer" not in lk
+
+
+@pytest.mark.skipif(_P is None or "geo" not in (_P or {}), reason="geo model not installed")
+def test_split_species_without_their_own_prior_are_absent_where_the_rarity_table_says_so():
+    """Engine._place: Western / Eastern Barn Owl (shared label, no label) are 0 in California in December, American
+    keeps the shared value; with no table the priors are as before."""
+    import types
+    from birdcm import geo, pipeline, rarity
+    t = rarity.table()
+    if t is None or not t.is_global:
+        pytest.skip("global rarity table not installed")
+    sci = [str(s) for s in np.load(_P["names"])["scientific"]]
+    e = pipeline.Engine.__new__(pipeline.Engine)
+    e.geo, e.tower, e.rarity = geo.Geo(str(_P["geo"]), sci), types.SimpleNamespace(sci=sci), t
+    at = {"gps": [37.5473, -122.08952], "taken_at": "2026-12-19T09:02:09"}
+    w = e._place(at, None)
+    a, j, f = (sci.index(s) for s in ("Tyto alba", "Tyto javanica", "Tyto furcata"))
+    assert w["wide"][a] == 0 and w["wide"][j] == 0 and w["p_geo"][j] == 0 and w["wide"][f] > 0.001
+    e.rarity = None
+    w = e._place(at, None)
+    assert w["wide"][a] == w["wide"][f] and np.isnan(w["wide"][j]) and w["p_geo"][j] == geo.UNKNOWN_PRIOR

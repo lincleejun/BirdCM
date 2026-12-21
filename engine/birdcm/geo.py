@@ -18,11 +18,16 @@
   every point of its lattice (data/region-grid.csv, tools/build_region_grid.py, Natural Earth); a point (GPS, map,
   device): the point and its neighbours NEAR degrees away; the week and WEEKS either side (no date: all 48). A region's
   representative point alone made a coastal visitor look impossible from a mountain centroid.
-Not ported: gardener's split-range table. ponytail: add it if a split pair shows up wrong in practice.
+- split / unmapped species (Geo.borrowed: no label of their own, or a label shared with a congener): where the
+  installed rarity table has tiers for the place and month, one it lists below DAUGHTER_TIER there is absent (prior 0,
+  known), so Western / Eastern Barn Owl drop out in California and American Barn Owl keeps the shared value
+  (pipeline.Engine._place). Without the table, or with no date, they stay as above.
+Not ported: gardener's split-range table (1-degree GBIF cells; it has no Tyto row).
 """
 from __future__ import annotations
 
 import csv
+from collections import Counter
 from functools import lru_cache
 from pathlib import Path
 
@@ -30,6 +35,7 @@ import numpy as np
 
 FLOOR = 0.02
 UNKNOWN_PRIOR = 0.05      # the prior used in the posterior for a species the geo model does not list
+DAUGHTER_TIER = 2         # rarity tier (少见) a borrowed-prior species needs at the place and month to keep its prior
 DATA = Path(__file__).with_name("data")
 REGIONS = DATA / "regions.csv"
 COUNTRIES = DATA / "countries.csv"
@@ -250,6 +256,10 @@ class Geo:
         for i, r in enumerate(rows):
             self.index[i, :len(r)] = r
         self.unmapped = (self.index < 0).all(axis=1)       # no BirdNET label: the prior is unknown, not "absent"
+        # not its own label: unmapped, or one BirdNET label read by several AviList rows (a split after geo 3.0, e.g.
+        # Tyto alba / T. furcata): the prior says nothing about which of them is here (pipeline.Engine._place)
+        n = Counter(tuple(r) for r in rows)
+        self.borrowed = np.array([not r or n[tuple(r)] > 1 for r in rows])
 
     def _probs(self, points: tuple, weeks: tuple) -> np.ndarray:
         """(points, AviList rows): per point, the max over the weeks."""
