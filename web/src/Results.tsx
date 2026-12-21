@@ -125,7 +125,6 @@ async function placeNames(rows: PhotoRow[]): Promise<Map<string, string>> {
   for (const p of rows) {
     const g = p.result?.region;
     if (g && g.source !== "photo" && g.name) want.add(`${g.code ?? ""}|${g.name}`);
-    if (p.result?.rarity?.region) want.add(`|${p.result.rarity.region}`);
   }
   await Promise.all([...want].map(async (k) => {
     const [code, label] = [k.slice(0, k.indexOf("|")), k.slice(k.indexOf("|") + 1)];
@@ -150,7 +149,7 @@ function exportRow(p: PhotoRow, places = new Map<string, string>()) {
     眼睛: r?.eye_visible == null ? "" : r.eye_visible ? t("results.v_visible") : t("results.v_hidden"), 头部清晰度: r?.sharpness ?? "", 清晰度测量处: r?.sharpness_region ?? "",
     美学分: r?.aesthetic ?? "", 清楚的鸟: r?.clear == null ? "" : r.clear ? t("results.yes") : t("results.no"),
     可能的稀有记录: s?.check === "rare" ? t("results.yes") : "", 衍生文件: (p.variants ?? []).map((v) => v.split("/").pop()).join(" / "),
-    稀有度: rarityText(r?.rarity?.label), 稀有度地区: places.get(`|${r?.rarity?.region}`) ?? r?.rarity?.region ?? "", IUCN: r?.rarity?.iucn ?? "", 连拍组: p.burst_group ?? "", 组内排名: p.burst_rank ?? "", 连拍组张数: p.burst_size ?? "",
+    稀有度: rarityText(r?.rarity?.label), 稀有度地区: r?.rarity?.region ?? "", IUCN: r?.rarity?.iucn ?? "", 连拍组: p.burst_group ?? "", 组内排名: p.burst_rank ?? "", 连拍组张数: p.burst_size ?? "",
     相机: e?.camera ?? "", 镜头: e?.lens ?? "", 焦距毫米: e?.focal_mm ?? "", 光圈: e?.aperture ?? "", 快门秒: e?.shutter ?? "", ISO: e?.iso ?? "",
     曝光补偿EV: e?.ev ?? "", 对焦模式: e?.focus_mode ?? "", 拍摄时间: e?.taken_at ?? "", 拍摄时间显示: e?.taken_at ? fmtTime(e.taken_at) : "",
     地区: r?.region.source === "photo" ? `GPS ${r.region.gps!.map((v) => v.toFixed(5)).join(", ")}` : places.get(`${r?.region.code ?? ""}|${r?.region.name}`) ?? r?.region.name ?? "",

@@ -184,6 +184,17 @@ def test_stored_errors_render_in_the_readers_language(tmp_path, monkeypatch):
     got = c.get("/api/models", headers={**h, **EN}).json()["load_error"]
     assert got.startswith("FileNotFoundError: Model files missing: ") and not CJK.search(got), got
     assert "缺模型文件" in c.get("/api/models", headers=h).json()["load_error"]
+    from birdcm.app import local
+    assert isinstance(local(store.events_after(sid, 0)[-1]["data"])["error"], str)       # the event stream: rendered too
+    monkeypatch.setenv("BIRDCM_LANG", "en")                                           # the reverse: an English system
+    store.set_state(sid, "failed", error=R("queue.rating_failed", e=failure(ValueError("x"))))
+    try:
+        models.paths()
+    except FileNotFoundError as e:
+        api.state.scheduler.load_error = failure(e)
+    zh = {"host": h["host"], "accept-language": "zh-CN"}
+    assert c.get("/api/scans", headers=zh).json()[0]["error"] == "标星出错：ValueError: x"
+    assert "缺模型文件" in c.get("/api/models", headers=zh).json()["load_error"]
 
 
 def test_env_lang_defaults_to_english(monkeypatch):

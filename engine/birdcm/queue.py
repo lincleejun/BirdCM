@@ -22,7 +22,8 @@ from birdcm.store import Store
 def failure(e: Exception) -> list:
     """An exception as a stored message (i18n.R): its type and its text, the text in the reader's language when the
     exception carries a code (e.msg, e.g. models.require); rendered by i18n.text."""
-    return R("queue.failure", kind=type(e).__name__, e=getattr(e, "msg", None) or str(e)[:500])
+    m = getattr(e, "msg", None)                       # only ours is a code: ImportError, JSONDecodeError... have a str .msg
+    return R("queue.failure", kind=type(e).__name__, e=m if isinstance(m, list) else str(e)[:500])
 
 
 class Scheduler:
