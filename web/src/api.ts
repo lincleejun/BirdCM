@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { acceptLanguage } from "./i18n";
+import type { ModelStatus } from "./types";
 
 let token: Promise<string> | null = null;
 
@@ -53,7 +54,7 @@ export async function upload<T>(url: string, form: FormData): Promise<T> {
   return r.json();
 }
 
-export interface EngineState { engine: "loading" | "ready" | "error"; load_error: string | null }
+export interface EngineState { engine: "loading" | "ready" | "error"; load_error: string | null; optional_missing?: ModelStatus["optional_missing"] }
 
 /** The models load in the background after every start: polled every second until ready, then now and then (a restart
  *  of the engine shows up again as loading). */
@@ -63,7 +64,7 @@ export function useEngine(): EngineState | null {
     let t = 0, live = true;
     const load = () => get<EngineState>("/api/models").catch(() => null).then((x) => {
       if (!live) return;
-      if (x) setS({ engine: x.engine, load_error: x.load_error });
+      if (x) setS({ engine: x.engine, load_error: x.load_error, optional_missing: x.optional_missing });
       t = window.setTimeout(load, x?.engine === "ready" ? 15000 : 1000);
     });
     load();

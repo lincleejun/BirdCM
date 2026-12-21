@@ -256,3 +256,11 @@ def test_parse_exif_keeps_the_body_serial():
     from birdcm.decode import parse_exif
     e = parse_exif({"Make": "SONY", "Model": "ILCE-7M4", "SerialNumber": "05226932"})
     assert e["camera_id"] == "ILCE-7M4 05226932"
+
+
+def test_no_aesthetic_head_both_strategies():
+    """The released app has no aesthetic.safetensors: aesthetic None everywhere must rate (no crash, no 美学 gate)."""
+    rs = [res(10.0 * i, i, None) for i in range(10)]
+    for strategy in ("quota", "select"):
+        o = run(rs, strategy=strategy)
+        assert all(x["stars"] in (0, 1, 2, 3) for x in o) and not any("美学" in text(x["star_reason"]) for x in o)

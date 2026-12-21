@@ -202,6 +202,7 @@ export const RESULTS = {
   "results.see_new": ["查看新结果", "See the new result"],
   "results.see_rescan": ["去看重新扫描", "Go to the rescan"],
   "results.auto_switch": ["（几秒钟没有操作就会自动切过去）", "(switches over after a few idle seconds)"],
+  "results.models_missing": ["这台 Mac 缺 {n} 个可选模型文件，这些结果因此不同：", (p) => `This Mac lacks ${plural(p.n, "optional model file")}, so these results differ: `],
   "results.stale": ["这些结果是旧版本算的（模型、地点修正或规则变过） · ", "These results come from an older version (models, location correction or rules changed) · "],
   "results.heading": ["审片结果", "Culling results"],
   "results.batch_result": ["这批的结果", "This batch's result"],

@@ -87,9 +87,11 @@ def main(argv: list[str] | None = None) -> int:
 def scan(a) -> int:
     import os
 
-    from birdcm import config, decode
+    from birdcm import config, decode, models
     from birdcm.pipeline import Engine
     config.check_own_dirs(a.folder)
+    for o in models.status()["optional_missing"]:          # the same warnings as `birdcm serve` (app.prepare)
+        print(t("app.warn_unreleased" if not o["released"] else "app.warn_optional", name=o["name"], effect=o["effect"]), file=sys.stderr)
     paths = decode.list_photos(a.folder, a.recursive)[:a.limit]
     t0 = time.perf_counter()
     engine = Engine(workers=a.workers)

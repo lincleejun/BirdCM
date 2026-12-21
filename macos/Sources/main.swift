@@ -319,7 +319,7 @@ struct WelcomeView: View {
             Text(L("观羽在这台 Mac 上运行，照片不会上传。它在后台运行一个本地服务，界面在浏览器里打开（http://127.0.0.1）。菜单栏的小鸟图标可以启动、停止服务，管理模型和缓存。", "GuanYu runs on this Mac; photos are never uploaded. It runs a local service in the background and its interface opens in the browser (http://127.0.0.1). The bird icon in the menu bar starts and stops the service and manages models and caches."))
             if let m = e.models {
                 Text(L("首次使用要下载识别模型，共 \(size(m.downloadBytes))（来自 GitHub，逐个校验 sha256）。", "First use downloads the identification models, \(size(m.downloadBytes)) in total (from GitHub, each checked by sha256). ") +
-                     (m.notReleased.isEmpty ? "" : L("另有 \(m.notReleased.count) 个文件尚未发布，以后再下载，不影响使用。", "\(m.notReleased.count) more files are not released yet; they download later and are not needed now.")))
+                     (m.notReleased.isEmpty ? "" : L("另有 \(m.notReleased.count) 个文件尚未发布。没有它们也能用，但淘汰和星级会不同，见「模型」里每个文件的说明。", "\(m.notReleased.count) more files are not released yet. The app works without them, but rejections and stars differ; see each file under Models.")))
             } else {
                 Text(L("正在检查需要下载的模型…", "Checking which models need downloading…")).foregroundStyle(.secondary)
             }

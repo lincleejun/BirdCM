@@ -146,7 +146,7 @@ export const M = {
   "setup.list_sep": ["、", ", "],
   "setup.run_in_terminal": ["在终端运行 {cmd}", "Run {cmd} in a terminal"],
   "setup.refresh_after": ["，下载后刷新。", ", then reload this page."],
-  "setup.unreleased": ["这 {n} 个文件还没有发布，先不用它们：", (p) => `${plural(p.n, "file is", "files are")} not released yet; the app works without them:`],
+  "setup.unreleased": ["这 {n} 个文件还没有发布。没有它们也能扫描，但淘汰和星级会不同：", (p) => `${plural(p.n, "file is", "files are")} not released yet. Scans still run without them, but rejections and stars differ:`],
   "setup.no_exiftool": ["找不到 exiftool，拍摄信息和对焦点会是空的。运行 ", "exiftool not found: shooting info and focus points will be empty. Run "],
   "setup.no_exiftool_after": [" 安装。", " to install it."],
   "setup.folder": ["照片文件夹", "Photo folder"],

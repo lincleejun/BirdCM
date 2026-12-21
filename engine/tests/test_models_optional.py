@@ -37,7 +37,7 @@ bytes = 1
     assert models.fetch(logs.append) == 0 and any("还没有发布" in x for x in logs)
 
 
-def test_no_rarity_table_reads_as_no_data():
+def test_no_rarity_table_reads_as_unavailable():
     from birdcm.pipeline import rarity_for
     sp = {"level": "species", "label": {"sci": "A b"}}
-    assert rarity_for(None, sp, {})["label"] == "数据不足"
+    assert rarity_for(None, sp, {})["label"] == "不可用"          # not 数据不足: that is a real gap in GBIF's records
