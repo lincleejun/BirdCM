@@ -266,6 +266,7 @@ def consensus(frames: list[tuple[int, dict]]) -> dict[int, dict]:
     A frame confirmed as another species keeps its own: a burst can hold two birds. Its own result stays in the
     PhotoResult."""
     named = [(i, r["species"]) for i, r in frames if r.get("species")]
+    dots = {i for i, r in frames if _dot(r)}
     if len(named) < 2:
         return {}
     cands = {sp["label"]["sci"] for _, sp in named if sp["level"] == "species" and sp.get("label")}
@@ -287,7 +288,7 @@ def consensus(frames: list[tuple[int, dict]]) -> dict[int, dict]:
     label = src["label"]
     out = {}
     for i, sp in named:
-        if sp["level"] == "species" or not supports(sp, best):        # confirmed (as it or as another bird), or no evidence
+        if sp["level"] == "species" or not supports(sp, best) or i in dots:   # confirmed, no evidence, or a dot
             continue
         p = p_of(sp, best)
         out[i] = {"level": "species", "label": {**label, "p": round(p, 4) if p is not None else None}, "top5": sp.get("top5", []),
@@ -364,6 +365,14 @@ NEIGHBOUR_MIN = 2      # confirmed frames of that genus it needs there, all nami
 NEIGHBOUR_AREA = 0.001 # its subject box at least this share of the frame: a dot is not judged by its neighbours
 
 
+def _dot(r: dict) -> bool:
+    """The subject box is under NEIGHBOUR_AREA of the frame: too small to be named after other frames."""
+    if r.get("subject") is None:
+        return True
+    b = r["boxes"][r["subject"]]["box"]
+    return (b[2] - b[0]) * (b[3] - b[1]) < NEIGHBOUR_AREA
+
+
 def neighbours(frames: list[tuple[int, dict]], fixes: dict[int, dict]) -> dict[int, dict]:
     """One camera's (id, PhotoResult) of the photos that were not rejected -> id: species from the frames around it.
 
@@ -379,10 +388,9 @@ def neighbours(frames: list[tuple[int, dict]], fixes: dict[int, dict]) -> dict[i
     out = {}
     for t, i, r in timed:
         sp = eff(i, r)
-        if sp.get("level") not in ("genus", "uncertain") or sp.get("manual") or not sp.get("genus") or r.get("subject") is None:
+        if sp.get("level") not in ("genus", "uncertain") or sp.get("manual") or not sp.get("genus"):
             continue
-        b = r["boxes"][r["subject"]]["box"]
-        if (b[2] - b[0]) * (b[3] - b[1]) < NEIGHBOUR_AREA:
+        if _dot(r):
             continue
         gen = sp["genus"]["sci"].removesuffix(" sp.")
         near = [s for u, s in sure if abs(u - t) <= NEIGHBOUR_S and s.split(" ")[0] == gen]
@@ -393,7 +401,7 @@ def neighbours(frames: list[tuple[int, dict]], fixes: dict[int, dict]) -> dict[i
             continue
         out[i] = {"level": "species", "label": own, "top5": sp.get("top5", []), "geo": sp.get("geo", False),
                   "neighbours": {"support": len(near), "seconds": NEIGHBOUR_S}, "visual": sp.get("visual"),
-                  **{k: sp[k] for k in ("prior", "override") if sp.get(k)}}
+                  **({"prior": sp["prior"]} if sp.get("prior") else {})}
     return out
 
 

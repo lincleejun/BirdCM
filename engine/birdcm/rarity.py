@@ -235,14 +235,14 @@ class Rarity:
         return m[0][0], ("tiered" if m[0][0] == m[0][1] else "country")
 
     @lru_cache(maxsize=64)  # noqa: B019 - one table per process; a scan is mostly one place and month
-    def month_tiers(self, region: str | None, month: int | None) -> dict[str, int] | None:
-        """sci -> tier (a species in the table but not listed: 0 无记录) for one region-month; None: no tiers there."""
+    def month_counts(self, region: str | None, month: int | None) -> dict[str, int] | None:
+        """sci -> records (a species in the table but not listed: 0) for one region-month; None: no tiers there."""
         if not region or not month:
             return None
         source, _ = self._source(region, month)
         if source is None:
             return None
-        hit = dict(self._rows("SELECT s.scientific, c.tier FROM counts c JOIN species s ON s.id = c.species_id "
+        hit = dict(self._rows("SELECT s.scientific, c.n FROM counts c JOIN species s ON s.id = c.species_id "
                               "WHERE c.region_id = ? AND c.month = ?", (source, month)))
         return {s: hit.get(s, 0) for (s,) in self._rows("SELECT scientific FROM species", ())}
 

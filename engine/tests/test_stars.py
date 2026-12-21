@@ -297,3 +297,12 @@ def test_neighbours_mixed_flock_or_too_few_or_far_stay_genus():
 def test_neighbours_never_override_a_confirmed_frame():
     o = run(spaced(sp("A a", 0.97), sp("A b", 0.96, top=[("A a", 0.04)]), sp("A a", 0.97)))
     assert o[1]["species_fix"] is None
+
+
+def test_consensus_does_not_name_a_dot():
+    """Scan 31 DSC05227 / 05228: a speck on the water took the burst's Red Phalarope; it keeps its own answer."""
+    rs = burst(sp("Phalaropus fulicarius", 0.97), sp("Phalaropus fulicarius", 0.97),
+               sp("Phalaropus sp.", 0.5, level="genus", top=[("Phalaropus fulicarius", 0.4)]))
+    rs[2]["boxes"] = [{"box": [0.5, 0.5, 0.51, 0.51], "score": 0.9}]
+    o = run(rs)
+    assert o[2]["species_fix"] is None

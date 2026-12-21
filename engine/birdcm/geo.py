@@ -19,8 +19,9 @@
   device): the point and its neighbours NEAR degrees away; the week and WEEKS either side (no date: all 48). A region's
   representative point alone made a coastal visitor look impossible from a mountain centroid.
 - split / unmapped species (Geo.borrowed: no label of their own, or a label shared with a congener): where the
-  installed rarity table has tiers for the place and month, one it lists below DAUGHTER_TIER there is absent (prior 0,
-  known), so Western / Eastern Barn Owl drop out in California and American Barn Owl keeps the shared value
+  installed rarity table has tiers for the place and month, one with under SPLIT_SHARE of the records of the best-recorded
+  borrowed species of its genus there is absent (prior 0, known), so Western / Eastern Barn Owl drop out in California
+  and American Barn Owl keeps the shared value; where none of them is recorded nothing changes (a rarity stays possible)
   (pipeline.Engine._place). Without the table, or with no date, they stay as above.
 Not ported: gardener's split-range table (1-degree GBIF cells; it has no Tyto row).
 """
@@ -35,7 +36,8 @@ import numpy as np
 
 FLOOR = 0.02
 UNKNOWN_PRIOR = 0.05      # the prior used in the posterior for a species the geo model does not list
-DAUGHTER_TIER = 2         # rarity tier (少见) a borrowed-prior species needs at the place and month to keep its prior
+SPLIT_SHARE = 0.1         # a borrowed-prior species with < this share of its best-recorded borrowed congener's records
+#                           at the place and month is absent there (US-CA: Western 17 / 365 vs American Barn Owl 6128 / 6343)
 DATA = Path(__file__).with_name("data")
 REGIONS = DATA / "regions.csv"
 COUNTRIES = DATA / "countries.csv"

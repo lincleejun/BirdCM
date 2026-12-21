@@ -58,7 +58,8 @@ def decide(look: dict, wide, typical) -> dict:
 
 def _only_local(look: dict, ids, wide, typical) -> dict:
     """Genus level, and of that genus's names in the top five exactly one can be here (prior >= OCCUR), none unknown,
-    at >= LOOK_P and not the first name the range rule just set aside: the bird is that one (Tyto sp. in California -> American Barn Owl, Circus sp. -> Northern Harrier). Its p is the
+    at >= LOOK_P and, if it is the first name the range rule set aside, with another of the genus >= LOOK_P too
+    (a lone foreign-looking name stays vetoed): the bird is that one (Tyto sp. in California -> American Barn Owl, Circus sp. -> Northern Harrier). Its p is the
     genus's (sure of the genus, the place settles the species); "only_local" says so. Two or more possible: genus stays."""
     if look["level"] != "genus":
         return look
@@ -70,9 +71,9 @@ def _only_local(look: dict, ids, wide, typical) -> dict:
     if len(here) != 1:
         return look
     c, j = here[0]
-    if c["p"] < LOOK_P or (j == ids[0] and wide[j] < EPS):   # a name at ~0 %, or the range rule's own veto: not undone
+    torn = sum(x["p"] >= LOOK_P for x, _ in mine) >= 2     # the picture weighs two or more of the genus's names
+    if c["p"] < LOOK_P or (j == ids[0] and wide[j] < EPS and not torn):   # ~0 %, or a lone name the range rule set aside
         return look
     look.update(level="species", label={**c, "p": look["genus"]["p"]}, only_local={"from": look["top5"][0], "prior": round(float(wide[j]), 4)})
-    if typical[j] < TAU:
-        look["check"] = "rare"
-    return look
+    look.pop("check", None)     # not "本地少见": on the evaluation set all 7 such flags fell on right answers (BirdNET reads
+    return look                 # 0.006 for barn owls in the Bay Area); the only_local note already says the place decided

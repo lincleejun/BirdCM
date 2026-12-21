@@ -124,7 +124,7 @@ def test_genus_with_one_congener_here_names_it():
     lk = confirm.decide(look(["Tyto alba", "Tyto javanica", "Tyto furcata", "Tyto deroepstorffi"], [0.45, 0.31, 0.24, 0.001],
                              level="genus", genus_p=1.0), np.array([0.0, 0.0, 0.0074, 0.0]), np.array([0.0, 0.0, 0.006, 0.0]))
     assert lk["level"] == "species" and lk["label"]["sci"] == "Tyto furcata" and lk["label"]["p"] == 1.0
-    assert lk["only_local"]["from"]["sci"] == "Tyto alba" and lk["check"] == "rare"
+    assert lk["only_local"]["from"]["sci"] == "Tyto alba" and "check" not in lk
     lk = confirm.decide(look(["Circus cinereus", "Circus hudsonius", "Circus cyaneus"], [0.55, 0.43, 0.02], level="genus", genus_p=1.0),
                         np.array([0.0002, 0.99, 0.0003]), np.array([0.0, 0.98, 0.0]))
     assert lk["level"] == "species" and lk["label"]["sci"] == "Circus hudsonius" and "check" not in lk
@@ -142,7 +142,11 @@ def test_only_local_needs_evidence_and_keeps_the_veto():
     assert confirm.decide(look(["A b", "A c"], [0.99, 0.005], level="genus"), w, w)["level"] == "genus"
     # an unmapped congener might be the one here
     assert confirm.decide(look(["A b", "A c", "A d"], [0.6, 0.3, 0.1], level="genus"), np.array([0.0, 0.5, np.nan]), w)["level"] == "genus"
-    # the first name set aside by the range rule (0.001 <= prior < EPS) is not brought back as the only one here
+    # torn between congeners and the only one here is first (prior < EPS): it is named
+    lk = confirm.decide(look(["Tyto furcata", "Tyto alba", "Tyto javanica"], [0.5, 0.3, 0.2], genus_p=1.0),
+                        np.array([0.0074, 0.0, 0.0]), np.array([0.006, 0.0, 0.0]))
+    assert lk["level"] == "species" and lk["label"]["sci"] == "Tyto furcata" and lk["override"]["visual"]["sci"] == "Tyto furcata"
+    # a lone name set aside by the range rule (0.001 <= prior < EPS) is not brought back as the only one here
     lk = confirm.decide(look(["Zonotrichia capensis", "Passerella iliaca"], [0.95, 0.03], genus_p=0.95), np.array([0.0028, 0.5]), w)
     assert lk["level"] == "genus" and "only_local" not in lk
 
@@ -168,6 +172,10 @@ def test_split_species_without_their_own_prior_are_absent_where_the_rarity_table
     w = e._place(at, None)
     a, j, f = (sci.index(s) for s in ("Tyto alba", "Tyto javanica", "Tyto furcata"))
     assert w["wide"][a] == 0 and w["wide"][j] == 0 and w["p_geo"][j] == 0 and w["wide"][f] > 0.001
+    w = e._place({**at, "taken_at": "2026-02-10T09:00:00"}, None)                  # Western has some records in February
+    assert w["wide"][a] == 0 and w["wide"][f] > 0.001
+    w = e._place({"gps": [23.1, 113.3], "taken_at": "2026-11-10T09:00:00"}, None)     # Guangdong: Eastern is the one there
+    assert np.isnan(w["wide"][j]) and w["p_geo"][j] == geo.UNKNOWN_PRIOR
     e.rarity = None
     w = e._place(at, None)
     assert w["wide"][a] == w["wide"][f] and np.isnan(w["wide"][j]) and w["p_geo"][j] == geo.UNKNOWN_PRIOR

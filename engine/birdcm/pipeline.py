@@ -67,7 +67,7 @@ def fingerprint(region, model_digest: str | None = None, data: str | None = None
     cfg["geo_floor"] = geo.FLOOR
     from birdcm import confirm
     cfg["confirm"] = [confirm.EPS, confirm.TAU, confirm.LOOK_P, confirm.LOOK_RATIO, geo.NEAR, geo.WEEKS, geo.UNKNOWN_PRIOR, geo.NEAR_EDGE,
-                      confirm.OCCUR, geo.DAUGHTER_TIER]
+                      confirm.OCCUR, geo.SPLIT_SHARE]
     s = json.dumps([model_digest or models.digest(), data, PIPELINE_VERSION, cfg, geo.fingerprint_key(region, old_key)], sort_keys=True)
     return hashlib.sha256(s.encode()).hexdigest()[:16]
 
@@ -397,8 +397,9 @@ class Engine:
                 "p_geo": post, "wide": wide_k, "typical": typ_k}
 
     def _absent(self, lat: float, lon: float, label: str | None, taken_at: str | None) -> np.ndarray | None:
-        """Rows with a borrowed prior (geo.Geo.borrowed) that the rarity table lists below geo.DAUGHTER_TIER at the
-        place this month; None without a table, a date, or tiers there. The geo model cannot tell split species apart."""
+        """Rows with a borrowed prior (geo.Geo.borrowed) the rarity table records far less than the best-recorded borrowed
+        congener at the place this month (geo.SPLIT_SHARE); None without a table, a date, or tiers there. The geo model
+        cannot tell split species apart."""
         table, borrowed = getattr(self, "rarity", None), getattr(self.geo, "borrowed", None)
         month = int(taken_at[5:7]) if taken_at and len(taken_at) >= 7 and taken_at[5:7].isdigit() else None
         if table is None or borrowed is None or not month:
@@ -407,11 +408,15 @@ class Engine:
 
     @lru_cache(maxsize=64)  # noqa: B019 - one engine per process; a scan is mostly one place and month
     def _low(self, region: str | None, month: int) -> np.ndarray | None:
-        tiers = self.rarity.month_tiers(region, month)
-        if tiers is None:
+        n = self.rarity.month_counts(region, month)
+        if n is None:
             return None
-        sci = self.tower.sci
-        return np.array([b and sci[i] in tiers and tiers[sci[i]] < geo.DAUGHTER_TIER for i, b in enumerate(self.geo.borrowed)])
+        sci, b = self.tower.sci, self.geo.borrowed
+        best: dict[str, int] = {}
+        for i in np.flatnonzero(b):
+            g = sci[i].split(" ")[0]
+            best[g] = max(best.get(g, 0), n.get(sci[i], 0))
+        return np.array([bool(b[i]) and s in n and n[s] < geo.SPLIT_SHARE * best[s.split(" ")[0]] for i, s in enumerate(sci)])
 
     def _sync(self) -> None:
         import torch
